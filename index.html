@@ -223,10 +223,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.6.0';
+const APP_VER = '1.6.1';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
-  wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'Ngân hàng điện tử',init:0,u:0}],
+  wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
   cats:{chi:['Ăn uống','Đi lại','Nhà ở','Hoá đơn','Mua sắm','Sức khoẻ','Học tập','Giải trí','Gia đình','Khác'],
         thu:['Lương','Thưởng','Làm thêm','Khác']},
   tx:[],del:[],rec:[]};
@@ -249,6 +249,8 @@ let tab = 'list', q = '';
 let lf = {t:'', w:'', c:''}; // bộ lọc tab Giao dịch: loại · ví · danh mục
 let edit = null, fType = 'chi', fCat = null, fW = null, fW2 = null;
 
+// 1.6.1: ví "Ngân hàng điện tử" (id wbank) đổi tên thành "BIDV"; chạy cả khi tải dữ liệu lẫn sau khi gộp sao lưu cũ
+function fixBank(ws){ const w = ws.find(x => x.id === 'wbank'); if (w && w.name === 'Ngân hàng điện tử'){ w.name = 'BIDV'; w.u = Date.now(); return true; } return false; }
 function load(){
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
@@ -261,10 +263,11 @@ function load(){
     if (o.wallets.length === 1 && !dl.includes('wbank')){
       const w0 = o.wallets[0];
       if (w0.name !== 'Tiền mặt'){ w0.name = 'Tiền mặt'; w0.u = Date.now(); }
-      o.wallets.push({id:'wbank', name:'Ngân hàng điện tử', init:0, u:Date.now()});
+      o.wallets.push({id:'wbank', name:'BIDV', init:0, u:Date.now()});
     }
     o.wv = 1;
   }
+  fixBank(o.wallets);
   for (const k of ['del','rec']) if (!Array.isArray(o[k])) o[k] = [];
   if (!o.budgets || typeof o.budgets !== 'object') o.budgets = {};
   for (const t of o.tx) if (!t.w) t.w = o.wallets[0].id;
@@ -274,6 +277,8 @@ function save(){ S.u = Date.now(); try { localStorage.setItem(KEY, JSON.stringif
 function ym(){ return cur.y + '-' + pad(cur.m+1); }
 function monthTx(k = ym()){ return S.tx.filter(t => t.d.startsWith(k)); }
 function sums(list){ let thu=0, chi=0; for (const t of list){ if (t.t==='thu') thu+=t.a; else if (t.t==='chi') chi+=t.a; } return {thu, chi}; }
+// Ví mặc định khi tạo giao dịch mới: BIDV (id wbank) được tick sẵn, vẫn chọn lại ví khác được
+const defW = () => (S.wallets.find(w => w.id === 'wbank') || S.wallets[0]).id;
 const wName = id => (S.wallets.find(w => w.id === id) || {name:'?'}).name;
 function balances(){
   const b = {}; for (const w of S.wallets) b[w.id] = w.init || 0;
@@ -571,7 +576,7 @@ function openTx(t){
   $('#dlgT').textContent = t ? 'Sửa giao dịch' : 'Thêm giao dịch';
   fType = t ? t.t : (lf.t || 'chi');
   fCat = t ? t.c : (lf.c && lf.t && S.cats[lf.t].includes(lf.c) ? lf.c : null);
-  fW = t ? t.w : (lf.w || S.wallets[0].id);
+  fW = t ? t.w : defW();
   fW2 = t && t.w2 ? t.w2 : null;
   $('#amt').value = t ? amtStr(t.a) : '';
   $('#note').value = t ? (t.n || '') : '';
@@ -587,7 +592,7 @@ function drawForm(){
   $('#segTr').hidden = !multi && fType !== 'chuyen';
   for (const b of document.querySelectorAll('.seg button')) b.classList.toggle('on', b.dataset.t === fType);
   const tr = fType === 'chuyen';
-  if (!S.wallets.some(w => w.id === fW)) fW = S.wallets[0].id;
+  if (!S.wallets.some(w => w.id === fW)) fW = defW();
   if (tr && (!fW2 || fW2 === fW || !S.wallets.some(w => w.id === fW2))) fW2 = (S.wallets.find(w => w.id !== fW) || {}).id || null;
   $('#wBox').hidden = !multi && !tr;
   $('#wLbl').textContent = tr ? 'Từ ví' : 'Ví';
@@ -804,6 +809,7 @@ function merge(inc, quiet){
       if (r.t === 'chuyen') o.w2 = String(r.w2||''); return o; });
   const before = S.tx.length;
   S.wallets = mergeById(S.wallets, incW).filter(w => !del.has(w.id));
+  fixBank(S.wallets);
   if (!S.wallets.length) S.wallets = clone(DEF.wallets);
   S.tx = mergeById(S.tx, incTx).filter(t => !del.has(t.id));
   S.rec = mergeById(S.rec, incR).filter(r => !del.has(r.id));
@@ -953,7 +959,7 @@ function guessWallet(n){
     if (!al.some(a => hasKw(n, a))) continue;
     const w = S.wallets.find(w => al.some(a => norm(w.name).includes(a)));
     if (w) return w.id;
-    if (al[0] !== 'tien mat'){ const g = S.wallets.find(w => /ngan hang|bank/.test(norm(w.name))); if (g) return g.id; } // ảnh/SMS ngân hàng → ví "Ngân hàng điện tử"
+    if (al[0] !== 'tien mat'){ const g = S.wallets.find(w => w.id === 'wbank' || /ngan hang|bank|bidv/.test(norm(w.name))); if (g) return g.id; } // ảnh/SMS ngân hàng → ví BIDV
   }
   return null;
 }
@@ -1045,7 +1051,7 @@ function drawQuick(){
     <div class="muted" style="margin-top:4px">${esc(x.src)}${x.dup?' · <span class="neg">có thể trùng với giao dịch đã có</span>':''}${!x.a?' · <span class="neg">không đọc được số tiền, nhập tay</span>':''}</div></div>`).join('');
 }
 function addCands(list){
-  const prev = QK.length ? QK[QK.length - 1].w : S.wallets[0].id;
+  const prev = QK.length ? QK[QK.length - 1].w : defW();
   for (const x of list){ if (!x.w || !S.wallets.some(w => w.id === x.w)) x.w = (list.find(y => y.w && S.wallets.some(w => w.id === y.w)) || {}).w || prev; QK.push(x); }
   drawQuick();
 }
@@ -1101,7 +1107,7 @@ $('#qkCancel').onclick = () => $('#qk').close();
 $('#qkAdd').onclick = () => {
   const sel = QK.filter(x => x.ok && x.a > 0);
   if (!sel.length) return;
-  for (const x of sel) S.tx.push({id: uid(), t: x.t, a: x.a, c: x.c, w: S.wallets.some(w => w.id === x.w) ? x.w : S.wallets[0].id, n: (x.n||'').trim(), d: x.d || today(), c0: Date.now(), u: Date.now()});
+  for (const x of sel) S.tx.push({id: uid(), t: x.t, a: x.a, c: x.c, w: S.wallets.some(w => w.id === x.w) ? x.w : defW(), n: (x.n||'').trim(), d: x.d || today(), c0: Date.now(), u: Date.now()});
   save(); $('#qk').close();
   const [y, m] = sel[0].d.split('-').map(Number); cur = {y, m: m - 1};
   tab = 'list'; lf = {t:'', w:'', c:''}; render(); toast(`Đã thêm ${sel.length} giao dịch`);

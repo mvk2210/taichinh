@@ -10,7 +10,7 @@ PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, 
 
 ## Quy tắc bắt buộc
 1. Không thêm bất kỳ request mạng nào ra ngoài, không CDN, không analytics. Giữ thẻ CSP (`connect-src 'self' https://www.googleapis.com`). Ngoại lệ DUY NHẤT: đồng bộ Google Drive (`syncNow`), chỉ quyền `drive.appdata`, dữ liệu luôn mã hoá AES-GCM bằng mật khẩu đồng bộ trước khi tải lên — không bao giờ gửi dữ liệu chưa mã hoá. Service worker chỉ cache request cùng origin.
-2. Dữ liệu: localStorage key `tc.v1` (`wv` = đã chạy thiết lập 2 ví mặc định Tiền mặt `w1` + Ngân hàng điện tử `wbank`) (cài đặt đồng bộ theo từng máy ở `tc.sync.*`), object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
+2. Dữ liệu: localStorage key `tc.v1` (`wv` = đã chạy thiết lập 2 ví mặc định Tiền mặt `w1` + BIDV `wbank`; từ 1.6.1 ví `wbank` tên cũ "Ngân hàng điện tử" tự đổi thành "BIDV" qua `fixBank()` trong `load()` và `merge()`) (cài đặt đồng bộ theo từng máy ở `tc.sync.*`), object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
 3. Giao dịch: `{id,t:'chi'|'thu'|'chuyen',a,c,w,w2?,n,d:'YYYY-MM-DD',c0,u,r?}`. Định kỳ sinh id cố định `${rec.id}_${date}` để không trùng khi gộp.
 4. Không dùng alert/confirm/prompt — dùng `ask()` / `askPw()` có sẵn. Chuỗi hiển thị luôn qua `esc()`.
 5. Giao diện tiếng Việt, mobile-first, tối giản; tôn trọng dark mode; tối đa 3 tab.
@@ -20,3 +20,4 @@ PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, 
 
 9. Nhập số tiền (`parseAmt`): số trần < 100.000 hiểu là nghìn (50 → 50.000, 1200 → 1.200.000, 1,5 → 1.500); giữ nguyên khi có dấu chấm ngăn nghìn, ≥100.000, có đuôi đ/₫, hoặc là thừa số sau * /. Điền lại ô nhập luôn dùng `amtStr()` để số < 1.000 không bị nhân lên.
 10. Quy trình giao bản: làm trực tiếp trên kho GitHub `mvk2210/taichinh` (không hỏi Kiên gửi file). Sau khi tự kiểm tra đạt (mục 8), commit và push thẳng lên `main` — GitHub Pages tự triển khai, app hiện "Đã có bản cập nhật". Trước khi push luôn `fetch` + `rebase` lên `origin/main`; nếu bản trên kho đã dùng cùng số phiên bản thì tăng tiếp `APP_VER` + cache `C`.
+11. Ví mặc định khi tạo giao dịch mới (nhập tay, thêm nhanh từ ảnh/SMS khi không nhận ra ví) là **BIDV** (`wbank`, hàm `defW()`), tick sẵn nhưng người dùng vẫn chọn lại ví khác (Tiền mặt…) được. Không ép mọi giao dịch vào BIDV. Khi sửa luồng tạo giao dịch phải giữ hành vi này.
