@@ -19,3 +19,4 @@ PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, 
 8. Kiểm tra trước khi commit: mở app bằng `python3 -m http.server`, thêm/sửa/xoá giao dịch, xuất–nhập sao lưu, không lỗi console.
 
 9. Nhập số tiền (`parseAmt`): số trần < 100.000 hiểu là nghìn (50 → 50.000, 1200 → 1.200.000, 1,5 → 1.500); giữ nguyên khi có dấu chấm ngăn nghìn, ≥100.000, có đuôi đ/₫, hoặc là thừa số sau * /. Điền lại ô nhập luôn dùng `amtStr()` để số < 1.000 không bị nhân lên.
+10. Quy trình giao bản: làm trực tiếp trên kho GitHub `mvk2210/taichinh` (không hỏi Kiên gửi file). Sau khi tự kiểm tra đạt (mục 8), commit và push thẳng lên `main` — GitHub Pages tự triển khai, app hiện "Đã có bản cập nhật". Trước khi push luôn `fetch` + `rebase` lên `origin/main`; nếu bản trên kho đã dùng cùng số phiên bản thì tăng tiếp `APP_VER` + cache `C`.
