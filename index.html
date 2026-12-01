@@ -126,7 +126,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <dialog id="dlg">
   <form id="f">
     <div class="seg"><button type="button" data-t="chi">Chi</button><button type="button" data-t="thu">Thu</button><button type="button" data-t="chuyen" id="segTr">Chuyển ví</button></div>
-    <input id="amt" inputmode="text" placeholder="Số tiền (vd 50k, 1.2tr, 45k+30k)" autocomplete="off" enterkeyhint="done">
+    <input id="amt" inputmode="text" placeholder="Số tiền (gõ 50 = 50.000, 1200 = 1.200.000)" autocomplete="off" enterkeyhint="done">
     <div id="amtHint" class="muted" style="margin-top:4px;min-height:18px"></div>
     <div id="wBox"><div class="lbl" id="wLbl">Ví</div><div id="wChips" class="chips"></div></div>
     <div id="w2Box"><div class="lbl">Sang ví</div><div id="w2Chips" class="chips"></div></div>
@@ -182,10 +182,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.5.1';
+const APP_VER = '1.5.2';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
-const DEF = {v:2,u:0,budget:0,budgets:{},
-  wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0}],
+const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
+  wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'Ngân hàng điện tử',init:0,u:0}],
   cats:{chi:['Ăn uống','Đi lại','Nhà ở','Hoá đơn','Mua sắm','Sức khoẻ','Học tập','Giải trí','Gia đình','Khác'],
         thu:['Lương','Thưởng','Làm thêm','Khác']},
   tx:[],del:[],rec:[]};
@@ -195,6 +195,7 @@ const pad = n => String(n).padStart(2,'0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NF = new Intl.NumberFormat('vi-VN');
 const fmt = n => NF.format(Math.round(n)) + ' ₫';
+const amtStr = n => NF.format(n) + (Math.abs(n) < 1000 ? 'đ' : ''); // điền lại ô nhập mà không bị hiểu thành nghìn
 const isoDate = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today = () => isoDate(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
@@ -209,8 +210,19 @@ let edit = null, fType = 'chi', fCat = null, fW = null, fW2 = null;
 function load(){
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
-  const o = Object.assign(clone(DEF), s && Array.isArray(s.tx) ? s : {});
+  const old = s && Array.isArray(s.tx);
+  const o = Object.assign(clone(DEF), old ? s : {});
   if (!Array.isArray(o.wallets) || !o.wallets.length) o.wallets = clone(DEF.wallets);
+  // 1.5.1: một lần duy nhất — ví cũ thành "Tiền mặt" + thêm ví "Ngân hàng điện tử" (id cố định để gộp/đồng bộ không trùng)
+  if (old && !s.wv){
+    const dl = Array.isArray(o.del) ? o.del : [];
+    if (o.wallets.length === 1 && !dl.includes('wbank')){
+      const w0 = o.wallets[0];
+      if (w0.name !== 'Tiền mặt'){ w0.name = 'Tiền mặt'; w0.u = Date.now(); }
+      o.wallets.push({id:'wbank', name:'Ngân hàng điện tử', init:0, u:Date.now()});
+    }
+    o.wv = 1;
+  }
   for (const k of ['del','rec']) if (!Array.isArray(o[k])) o[k] = [];
   if (!o.budgets || typeof o.budgets !== 'object') o.budgets = {};
   for (const t of o.tx) if (!t.w) t.w = o.wallets[0].id;
@@ -232,28 +244,38 @@ function balances(){
 }
 
 /* ---------- amount: số + máy tính (45k+30k, 1.2tr/3) ---------- */
-function parseTerm(s){
+// Số gõ trần được hiểu là nghìn: 50 → 50.000 · 1200 → 1.200.000 · 1,5 → 1.500.
+// Giữ nguyên khi: có dấu chấm ngăn nghìn (1.200.000), ≥ 100.000, có đuôi đ/₫ (500đ), hoặc là thừa số sau * /.
+function parseTerm(s, exact){
   let mult = 1;
   if (/(tr|m)$/.test(s)) { mult = 1e6; s = s.replace(/(tr|m)$/,''); }
   else if (/k$/.test(s)) { mult = 1e3; s = s.slice(0,-1); }
+  else if (!exact){
+    if (/^\d{1,3}(\.\d{3})+$/.test(s) || /^\d{1,3}(,\d{3}){2,}$/.test(s)) return parseFloat(s.replace(/[.,]/g,''));
+    if (/^\d+$/.test(s)) { const v = parseFloat(s); return v < 1e5 ? v * 1e3 : v; }
+    if (/^\d*[.,]\d+$/.test(s)) return parseFloat(s.replace(',', '.')) * 1e3;
+    return NaN;
+  }
   s = mult > 1 ? s.replace(',', '.') : s.replace(/[.,]/g,'');
   if (!/^\d*\.?\d+$/.test(s)) return NaN;
   return parseFloat(s) * mult;
 }
 function parseAmt(str){
-  str = String(str).toLowerCase().replace(/\s|₫|đ/g,'').replace(/[x×]/g,'*').replace(/[:÷]/g,'/');
+  str = String(str).toLowerCase().trim();
+  const exact = /(₫|đ|vnd)$/.test(str);
+  str = str.replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1.').replace(/\s|₫|đ|vnd/g,'').replace(/[x×]/g,'*').replace(/[:÷]/g,'/');
   if (!str) return NaN;
   const tk = str.match(/\d[\d.,]*(?:tr|k|m)?|[-+*/()]/g);
   if (!tk || tk.join('') !== str) return NaN;
   let i = 0;
   const expr = () => { let v = term(); while (tk[i]==='+' || tk[i]==='-'){ const op = tk[i++], r = term(); v = op==='+' ? v+r : v-r; } return v; };
-  const term = () => { let v = fac(); while (tk[i]==='*' || tk[i]==='/'){ const op = tk[i++], r = fac(); v = op==='*' ? v*r : v/r; } return v; };
-  const fac = () => {
+  const term = () => { let v = fac(); while (tk[i]==='*' || tk[i]==='/'){ const op = tk[i++], r = fac(true); v = op==='*' ? v*r : v/r; } return v; };
+  const fac = (raw) => {
     const t = tk[i++];
     if (t === '('){ const v = expr(); if (tk[i++] !== ')') throw 0; return v; }
-    if (t === '-') return -fac();
+    if (t === '-') return -fac(raw);
     if (t === undefined || /^[+*/)]$/.test(t)) throw 0;
-    const v = parseTerm(t); if (isNaN(v)) throw 0; return v;
+    const v = parseTerm(t, exact || raw); if (isNaN(v)) throw 0; return v;
   };
   try { const v = expr(); return i === tk.length && isFinite(v) ? Math.round(v) : NaN; } catch(e){ return NaN; }
 }
@@ -413,15 +435,15 @@ function renderSet(){
   $('#v-set').innerHTML = `
     <div class="card"><h3>Ví</h3>
       <div class="muted">Tên ví · số dư ban đầu (số dư hiện tại tự tính từ giao dịch)</div>
-      ${S.wallets.map(w => `<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}"><input data-wi="${esc(w.id)}" inputmode="text" value="${w.init?NF.format(w.init):''}" placeholder="0"><button class="btn" data-wdel="${esc(w.id)}" aria-label="Xoá ví" style="padding:0">×</button></div>
+      ${S.wallets.map(w => `<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}"><input data-wi="${esc(w.id)}" inputmode="text" value="${w.init?amtStr(w.init):''}" placeholder="0"><button class="btn" data-wdel="${esc(w.id)}" aria-label="Xoá ví" style="padding:0">×</button></div>
         <div class="muted" style="margin:2px 0 4px">Hiện có: ${fmt(b[w.id]||0)}</div>`).join('')}
       <div class="row"><button class="btn" id="saveW">Lưu thay đổi</button><span class="sp"></span></div>
       <div class="row"><input id="newW" placeholder="Tên ví mới (vd Thẻ Techcombank)" autocomplete="off"><button class="btn" id="addW">Thêm ví</button></div></div>
 
     <div class="card"><h3>Ngân sách</h3>
-      <div class="kv"><span>Tổng chi mỗi tháng</span><input id="budget" inputmode="text" placeholder="không đặt" value="${S.budget ? NF.format(S.budget) : ''}"></div>
+      <div class="kv"><span>Tổng chi mỗi tháng</span><input id="budget" inputmode="text" placeholder="không đặt" value="${S.budget ? amtStr(S.budget) : ''}"></div>
       <div class="lbl">Theo danh mục (để trống = không đặt)</div>
-      <div class="kv">${S.cats.chi.map(c => `<span>${esc(c)}</span><input data-bc="${esc(c)}" inputmode="text" placeholder="—" value="${S.budgets[c] ? NF.format(S.budgets[c]) : ''}">`).join('')}</div>
+      <div class="kv">${S.cats.chi.map(c => `<span>${esc(c)}</span><input data-bc="${esc(c)}" inputmode="text" placeholder="—" value="${S.budgets[c] ? amtStr(S.budgets[c]) : ''}">`).join('')}</div>
       <div class="row"><button class="btn" id="saveBudget">Lưu ngân sách</button></div></div>
 
     <div class="card"><h3>Giao dịch định kỳ</h3>
@@ -460,7 +482,7 @@ function openTx(t){
   fCat = t ? t.c : null;
   fW = t ? t.w : S.wallets[0].id;
   fW2 = t && t.w2 ? t.w2 : null;
-  $('#amt').value = t ? NF.format(t.a) : '';
+  $('#amt').value = t ? amtStr(t.a) : '';
   $('#note').value = t ? (t.n || '') : '';
   $('#date').value = t ? t.d : (ym() === today().slice(0,7) ? today() : ym() + '-01');
   $('#rep').value = '';
@@ -817,6 +839,7 @@ function guessWallet(n){
     if (!al.some(a => hasKw(n, a))) continue;
     const w = S.wallets.find(w => al.some(a => norm(w.name).includes(a)));
     if (w) return w.id;
+    if (al[0] !== 'tien mat'){ const g = S.wallets.find(w => /ngan hang|bank/.test(norm(w.name))); if (g) return g.id; } // ảnh/SMS ngân hàng → ví "Ngân hàng điện tử"
   }
   return null;
 }
@@ -900,7 +923,7 @@ function drawQuick(){
   $('#qkReview').hidden = !QK.length;
   $('#qkList').innerHTML = QK.map((x, i) => `<div class="qc ${x.ok?'':'off'}" data-i="${i}">
     <div class="row" style="margin:0"><input type="checkbox" data-k="ok" ${x.ok?'checked':''} aria-label="Chọn">
-      <input data-k="a" inputmode="text" value="${x.a?NF.format(x.a):''}" placeholder="Số tiền" style="font-weight:600">
+      <input data-k="a" inputmode="text" value="${x.a?amtStr(x.a):''}" placeholder="Số tiền" style="font-weight:600">
       <select data-k="t" style="flex:0 0 76px"><option value="chi" ${x.t==='chi'?'selected':''}>Chi</option><option value="thu" ${x.t==='thu'?'selected':''}>Thu</option></select></div>
     <div class="row" style="margin-top:6px"><select data-k="c">${S.cats[x.t].map(c => `<option ${c===x.c?'selected':''}>${esc(c)}</option>`).join('')}</select>
       <input type="date" data-k="d" value="${x.d}" style="flex:0 0 46%"></div>

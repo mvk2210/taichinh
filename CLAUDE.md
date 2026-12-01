@@ -10,10 +10,12 @@ PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, 
 
 ## Quy tắc bắt buộc
 1. Không thêm bất kỳ request mạng nào ra ngoài, không CDN, không analytics. Giữ thẻ CSP (`connect-src 'self' https://www.googleapis.com`). Ngoại lệ DUY NHẤT: đồng bộ Google Drive (`syncNow`), chỉ quyền `drive.appdata`, dữ liệu luôn mã hoá AES-GCM bằng mật khẩu đồng bộ trước khi tải lên — không bao giờ gửi dữ liệu chưa mã hoá. Service worker chỉ cache request cùng origin.
-2. Dữ liệu: localStorage key `tc.v1` (cài đặt đồng bộ theo từng máy ở `tc.sync.*`), object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
+2. Dữ liệu: localStorage key `tc.v1` (`wv` = đã chạy thiết lập 2 ví mặc định Tiền mặt `w1` + Ngân hàng điện tử `wbank`) (cài đặt đồng bộ theo từng máy ở `tc.sync.*`), object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
 3. Giao dịch: `{id,t:'chi'|'thu'|'chuyen',a,c,w,w2?,n,d:'YYYY-MM-DD',c0,u,r?}`. Định kỳ sinh id cố định `${rec.id}_${date}` để không trùng khi gộp.
 4. Không dùng alert/confirm/prompt — dùng `ask()` / `askPw()` có sẵn. Chuỗi hiển thị luôn qua `esc()`.
 5. Giao diện tiếng Việt, mobile-first, tối giản; tôn trọng dark mode; tối đa 3 tab.
 6. Mỗi lần thay đổi: tăng `APP_VER` trong index.html **và** tên cache `C` trong sw.js cho khớp (app sẽ hiện "Đã có bản cập nhật").
 7. Bộ đọc giao dịch: `findAmount/findDate/findNote/guessCat/guessWallet/splitChunks/parseChunk`. Khi sửa cho định dạng mới, giữ đúng các định dạng cũ (SMS Techcombank/VCB, biên lai chuyển khoản, màn lịch sử nhiều dòng).
 8. Kiểm tra trước khi commit: mở app bằng `python3 -m http.server`, thêm/sửa/xoá giao dịch, xuất–nhập sao lưu, không lỗi console.
+
+9. Nhập số tiền (`parseAmt`): số trần < 100.000 hiểu là nghìn (50 → 50.000, 1200 → 1.200.000, 1,5 → 1.500); giữ nguyên khi có dấu chấm ngăn nghìn, ≥100.000, có đuôi đ/₫, hoặc là thừa số sau * /. Điền lại ô nhập luôn dùng `amtStr()` để số < 1.000 không bị nhân lên.

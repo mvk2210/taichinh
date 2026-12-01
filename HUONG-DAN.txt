@@ -14,7 +14,9 @@ LAPTOP
 - Cài đặt > Xuất bản sao lưu có mật khẩu -> chuyển file sang máy kia (AirDrop, cáp, Zalo "Cloud của tôi"...)
   -> Nhập / gộp từ file. Gộp theo từng giao dịch, không ghi đè; giao dịch đã xoá cũng được đồng bộ.
 
-NHẬP NHANH SỐ TIỀN: 50k = 50.000 · 1.2tr hoặc 1,2tr = 1.200.000 · tính luôn: 45k+30k, 1.2tr/3, (100k+50k)*2
+NHẬP NHANH SỐ TIỀN: gõ số trần là hiểu theo nghìn — 50 = 50.000 · 1200 = 1.200.000 · 1,5 = 1.500
+  (giữ nguyên nếu đã gõ dấu chấm như 1.200.000, từ 100.000 trở lên, hoặc thêm đ: 500đ = 500 ₫)
+  Cũng dùng được: 50k = 50.000 · 1.2tr hoặc 1,2tr = 1.200.000 · tính luôn: 45k+30k, 1.2tr/3, (100k+50k)*2
 
 VÍ: Cài đặt > Ví > thêm ví (vd Thẻ ngân hàng), nhập số dư ban đầu. Rút tiền/nạp thẻ dùng "Chuyển ví" (không tính là chi).
 ĐỊNH KỲ: khi thêm giao dịch chọn "Lặp lại: Hàng tháng/Hàng tuần". Mỗi lần mở app sẽ tự ghi các kỳ đến hạn;
