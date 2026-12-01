@@ -22,7 +22,11 @@ VÍ: Cài đặt > Ví > thêm ví (vd Thẻ ngân hàng), nhập số dư ban �
 ĐỊNH KỲ: khi thêm giao dịch chọn "Lặp lại: Hàng tháng/Hàng tuần". Mỗi lần mở app sẽ tự ghi các kỳ đến hạn;
   khoản sắp tới trong 7 ngày hiện ở mục "Sắp đến hạn". Dừng lặp trong Cài đặt.
 NGÂN SÁCH: Cài đặt > Ngân sách: tổng tháng + từng danh mục; xem tiến độ ở tab Thống kê.
-TÌM KIẾM: ô tìm ở tab Giao dịch, tìm trên mọi tháng, gõ không dấu cũng được.
+TÌM KIẾM: ô tìm ở tab Giao dịch, tìm trên mọi tháng, gõ không dấu cũng được. Esc để xoá ô tìm.
+LỌC (từ 1.6.0): dưới ô tìm có Tất cả / Chi / Thu / Chuyển ví, chọn ví, chọn danh mục. Bấm "Thu", "Chi" hoặc
+  một ví ở ô tóm tắt cũng lọc nhanh như vậy. Khi đang lọc, nút + điền sẵn loại/ví/danh mục đang chọn. "Bỏ lọc" để xem lại tất cả.
+XOÁ: mở giao dịch > Xoá, xoá ngay không hỏi lại; bấm "Hoàn tác" trên thông báo (trong 6 giây) nếu lỡ tay.
+LAPTOP: màn hình rộng chia 2 cột. Phím tắt: N thêm giao dịch · / tìm · ← → đổi tháng.
 
 LƯU Ý
 - Xoá dữ liệu duyệt web / gỡ app = mất dữ liệu -> sao lưu định kỳ (Cài đặt hiển thị lần sao lưu gần nhất).
