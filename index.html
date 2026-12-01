@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111827">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tài chính">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -182,7 +182,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.4.0';
+const APP_VER = '1.5.0';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0}],
@@ -216,7 +216,7 @@ function load(){
   for (const t of o.tx) if (!t.w) t.w = o.wallets[0].id;
   return o;
 }
-function save(){ S.u = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function save(){ S.u = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} try { scheduleSync(); } catch(e){} }
 function ym(){ return cur.y + '-' + pad(cur.m+1); }
 function monthTx(k = ym()){ return S.tx.filter(t => t.d.startsWith(k)); }
 function sums(list){ let thu=0, chi=0; for (const t of list){ if (t.t==='thu') thu+=t.a; else if (t.t==='chi') chi+=t.a; } return {thu, chi}; }
@@ -432,13 +432,14 @@ function renderSet(){
 
     ${catBlock('chi','Danh mục chi')}
     ${catBlock('thu','Danh mục thu')}
-    <div class="card"><h3>Sao lưu & đồng bộ giữa các máy</h3>
+    ${syncCard()}
+    <div class="card"><h3>Sao lưu thủ công</h3>
       <div class="muted">Sao lưu gần nhất: ${lb ? new Date(+lb).toLocaleString('vi-VN') : 'chưa có'} · ${S.tx.length} giao dịch</div>
       <button class="btn full" id="expEnc">🔒 Xuất bản sao lưu có mật khẩu (khuyên dùng)</button>
       <button class="btn full" id="expPlain">Xuất bản sao lưu không mã hoá (.json)</button>
       <button class="btn full" id="imp">Nhập / gộp từ file sao lưu</button>
       <button class="btn full" id="csv">Xuất CSV để mở bằng Excel</button>
-      <div class="muted" style="margin-top:8px">Nhập file sẽ <b>gộp</b> với dữ liệu hiện có (không ghi đè), nên có thể chuyển qua lại giữa laptop và điện thoại.</div>
+      <div class="muted" style="margin-top:8px">Nhập file sẽ <b>gộp</b> với dữ liệu hiện có (không ghi đè). Nên giữ một bản sao lưu riêng dù đã bật đồng bộ.</div>
     </div>
     <div class="card"><h3>Trợ lý cải tiến (Claude)</h3>
       <div class="muted">Ghi điều bạn muốn app thay đổi hoặc lỗi gặp phải. App mở Claude với yêu cầu đã điền sẵn để bạn xem lại rồi gửi. Không có số tiền hay giao dịch nào được gửi kèm.</div>
@@ -543,8 +544,10 @@ $('#lst').onclick = e => { const b = e.target.closest('.tx'); if (b) openTx(S.tx
 $('#q').oninput = () => { q = $('#q').value.trim(); renderList(); };
 
 /* ---------- settings ---------- */
+$('#v-set').addEventListener('change', e => { if (e.target.id === 'syAuto') SY.set('auto', e.target.checked ? '1' : '0'); });
 $('#v-set').onclick = async e => {
   const t = e.target.closest('button'); if (!t) return;
+  if (await syncClick(t)) return;
   if (t.id === 'saveBudget'){
     const raw = $('#budget').value.trim();
     const v = raw ? parseAmt(raw) : 0;
@@ -651,7 +654,7 @@ function mergeById(a, b){
   for (const x of [...a, ...b]){ const o = m.get(x.id); if (!o || (x.u||0) > (o.u||0)) m.set(x.id, x); }
   return [...m.values()];
 }
-function merge(inc){
+function merge(inc, quiet){
   const T = ['chi','thu','chuyen'];
   const del = new Set([...S.del, ...((inc.del||[]).filter(x => typeof x === 'string'))]);
   const incW = (Array.isArray(inc.wallets) ? inc.wallets : []).filter(w => w && typeof w.id === 'string')
@@ -677,7 +680,8 @@ function merge(inc){
   for (const id of new Set(S.tx.flatMap(t => [t.w, t.w2]).filter(Boolean))) if (!S.wallets.some(w => w.id === id)) S.wallets.push({id, name:'Ví khôi phục', init:0, u:0});
   runRecurring(); save(); render();
   const diff = S.tx.length - before;
-  toast(`Đã gộp · ${diff >= 0 ? '+' + diff : diff} giao dịch`);
+  if (!quiet) toast(`Đã gộp · ${diff >= 0 ? '+' + diff : diff} giao dịch`);
+  return diff;
 }
 
 /* ---------- confirm dialog ---------- */
@@ -717,12 +721,19 @@ function askPw(title, desc, confirmTwice){
 function hasCrypto(){ if (window.crypto && crypto.subtle) return true; toast('Trình duyệt này không hỗ trợ mã hoá'); return false; }
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const keyCache = new Map();
 async function keyFrom(pw, salt, it){
+  const ck = pw + '|' + b64(salt) + '|' + it;
+  if (keyCache.has(ck)) return keyCache.get(ck);
+  const k = await deriveKey(pw, salt, it); keyCache.set(ck, k); return k;
+}
+let sessSalt = null;
+async function deriveKey(pw, salt, it){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:it, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
 }
-async function encrypt(text, pw){
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000;
+async function encrypt(text, pw, reuseSalt){
+  const salt = reuseSalt ? (sessSalt = sessSalt || crypto.getRandomValues(new Uint8Array(16))) : crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000;
   const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, await keyFrom(pw, salt, it), new TextEncoder().encode(text));
   return {enc:'tc-aesgcm', it, salt:b64(salt), iv:b64(iv), data:b64(new Uint8Array(ct))};
 }
@@ -960,6 +971,125 @@ $('#qkAdd').onclick = () => {
 };
 $('#qk').addEventListener('close', () => { if (ocrW){ ocrW.terminate().catch(() => {}); ocrW = null; } });
 
+/* ---------- đồng bộ Google Drive (mã hoá đầu-cuối) ----------
+   Chỉ dùng quyền drive.appdata (thư mục ẩn riêng của app). Dữ liệu được mã hoá AES-256-GCM
+   bằng mật khẩu đồng bộ ngay trong máy trước khi tải lên; Google chỉ thấy khối dữ liệu đã mã hoá. */
+const GOOGLE_CLIENT_ID = '';
+const SY = {
+  get: k => { try { return localStorage.getItem('tc.sync.' + k); } catch(e){ return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem('tc.sync.' + k) : localStorage.setItem('tc.sync.' + k, v); } catch(e){} }
+};
+const SYNC_FILE = 'taichinh-sync.json', GAPI = 'https://www.googleapis.com';
+const clientId = () => GOOGLE_CLIENT_ID || SY.get('client') || '';
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const syncOn = () => !!SY.get('pw') && !!clientId();
+const tokenOk = () => { const t = SY.get('tok'), e = +SY.get('exp') || 0; return t && Date.now() < e - 60000 ? t : null; };
+let syncBusy = false, syncTimer = null, syncMsg = '', lastVisSync = 0;
+
+function googleAuth(silent){
+  const st = uid();
+  try { sessionStorage.setItem('tc.oauth.state', st); } catch(e){}
+  const p = new URLSearchParams({client_id: clientId(), redirect_uri: redirectUri(), response_type: 'token',
+    scope: 'https://www.googleapis.com/auth/drive.appdata', include_granted_scopes: 'true', state: st});
+  if (silent) p.set('prompt', 'none'); else { try { sessionStorage.setItem('tc.tab', tab); } catch(e){} }
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p;
+}
+function handleOAuthReturn(){
+  if (!/access_token=|error=/.test(location.hash)) return false;
+  const h = new URLSearchParams(location.hash.slice(1));
+  let st = null; try { st = sessionStorage.getItem('tc.oauth.state'); sessionStorage.removeItem('tc.oauth.state'); } catch(e){}
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!st || h.get('state') !== st){ syncMsg = 'Phiên đăng nhập không hợp lệ, hãy thử lại'; return true; }
+  if (h.get('access_token')){ SY.set('tok', h.get('access_token')); SY.set('exp', String(Date.now() + (+h.get('expires_in') || 3600) * 1000)); }
+  else syncMsg = h.get('error') === 'access_denied' ? 'Bạn đã không cho phép truy cập Google Drive' : 'Cần đăng nhập lại Google: bấm "Đồng bộ ngay"';
+  return true;
+}
+async function gfetch(url, opt = {}){
+  const t = tokenOk(); if (!t) throw new Error('auth');
+  const r = await fetch(url, {...opt, cache: 'no-store', headers: {...(opt.headers || {}), Authorization: 'Bearer ' + t}});
+  if (r.status === 401){ SY.set('tok', null); throw new Error('auth'); }
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r;
+}
+async function syncNow(manual){
+  if (!syncOn() || syncBusy) return;
+  if (!navigator.onLine){ if (manual) toast('Đang offline, sẽ đồng bộ khi có mạng'); return; }
+  if (!tokenOk()){ if (manual) googleAuth(false); else { syncMsg = 'Cần đăng nhập lại Google: bấm "Đồng bộ ngay"'; if (tab === 'set') render(); } return; }
+  syncBusy = true; clearTimeout(syncTimer);
+  let added = 0;
+  try {
+    const q = encodeURIComponent(`name='${SYNC_FILE}'`);
+    const list = await (await gfetch(`${GAPI}/drive/v3/files?spaces=appDataFolder&q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)`)).json();
+    const f = (list.files || [])[0];
+    if (f && f.modifiedTime !== SY.get('rmod')){
+      const enc = await (await gfetch(`${GAPI}/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`)).json();
+      let inc;
+      try { inc = JSON.parse(await decrypt(enc, SY.get('pw'))); } catch(e){ throw new Error('pw'); }
+      if (!inc || !Array.isArray(inc.tx)) throw new Error('data');
+      added = merge(inc, true);
+    }
+    if (!f || S.u > (+SY.get('pushedU') || 0)){
+      const body = JSON.stringify(await encrypt(JSON.stringify(S), SY.get('pw'), true));
+      let r;
+      if (f){
+        r = await gfetch(`${GAPI}/upload/drive/v3/files/${encodeURIComponent(f.id)}?uploadType=media&fields=id,modifiedTime`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body});
+      } else {
+        const b = 'tc' + uid();
+        r = await gfetch(`${GAPI}/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime`, {method: 'POST', headers: {'Content-Type': 'multipart/related; boundary=' + b},
+          body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name: SYNC_FILE, parents: ['appDataFolder']})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`});
+      }
+      const j = await r.json();
+      SY.set('rmod', j.modifiedTime || ''); SY.set('pushedU', String(S.u));
+    } else if (f) SY.set('rmod', f.modifiedTime);
+    SY.set('last', String(Date.now())); syncMsg = '';
+    if (added > 0) toast(`Đã đồng bộ · +${added} giao dịch`); else if (manual) toast('Đã đồng bộ');
+  } catch(e){
+    syncMsg = e.message === 'auth' ? 'Phiên Google hết hạn: bấm "Đồng bộ ngay" để đăng nhập lại'
+      : e.message === 'pw' ? 'Sai mật khẩu đồng bộ (phải giống mật khẩu đã đặt ở máy kia)'
+      : e.message === 'data' ? 'Dữ liệu trên Drive không đọc được' : 'Chưa đồng bộ được (mạng?), sẽ thử lại sau';
+    if (manual) toast(syncMsg);
+  } finally {
+    syncBusy = false;
+    if (tab === 'set') render();
+  }
+}
+function scheduleSync(){
+  if (!syncOn() || syncBusy || !tokenOk() || !navigator.onLine) return;
+  clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
+}
+function syncCard(){
+  const last = +SY.get('last');
+  if (!syncOn()) return `<div class="card"><h3>Đồng bộ Google Drive</h3>
+    <div class="muted">Tự đồng bộ giữa điện thoại và máy tính. Dữ liệu được <b>mã hoá bằng mật khẩu của bạn ngay trên máy</b> rồi mới lưu vào thư mục ẩn của app trên Google Drive: Google không đọc được, app cũng không xem được file nào khác trong Drive của bạn.</div>
+    ${GOOGLE_CLIENT_ID ? '' : `<div class="kv" style="margin-top:8px"><span>Google Client ID</span><input id="syClient" value="${esc(SY.get('client') || '')}" placeholder="…apps.googleusercontent.com" autocomplete="off" autocapitalize="off"></div>`}
+    <div class="row"><span class="sp"></span><button class="btn primary" id="syOn">Bật đồng bộ</button></div></div>`;
+  return `<div class="card"><h3>Đồng bộ Google Drive</h3>
+    <div class="muted">${syncMsg ? `<span class="neg">${esc(syncMsg)}</span>` : last ? 'Đồng bộ gần nhất: ' + new Date(last).toLocaleString('vi-VN') : 'Chưa đồng bộ lần nào'}</div>
+    <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="syAuto" ${SY.get('auto') !== '0' ? 'checked' : ''} style="width:18px;height:18px"> Tự đăng nhập lại khi mở app (chuyển qua Google 1–2 giây)</label>
+    <div class="row"><button class="btn danger" id="syOff">Tắt đồng bộ</button><span class="sp"></span><button class="btn primary" id="syNow">${syncBusy ? 'Đang đồng bộ…' : 'Đồng bộ ngay'}</button></div></div>`;
+}
+async function syncClick(t){
+  if (t.id === 'syOn'){
+    if (!GOOGLE_CLIENT_ID){
+      const c = ($('#syClient').value || '').trim();
+      if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(c)){ toast('Client ID có dạng …apps.googleusercontent.com'); $('#syClient').focus(); return; }
+      SY.set('client', c);
+    }
+    if (!hasCrypto()) return;
+    const pw = await askPw('Đặt mật khẩu đồng bộ', 'Dùng CÙNG mật khẩu này trên mọi máy. Quên mật khẩu thì không mở được bản trên Drive (dữ liệu trong máy vẫn còn).', true);
+    if (!pw) return;
+    SY.set('pw', pw); SY.set('auto', '1'); SY.set('rmod', null); SY.set('pushedU', null);
+    if (tokenOk()) syncNow(true); else googleAuth(false);
+  } else if (t.id === 'syNow'){
+    syncNow(true);
+  } else if (t.id === 'syOff'){
+    if (!(await ask('Tắt đồng bộ trên máy này? Dữ liệu trong máy vẫn giữ nguyên; bản mã hoá trên Drive không bị xoá.', 'Tắt đồng bộ', true))) return;
+    for (const k of ['pw','tok','exp','rmod','pushedU','last']) SY.set(k, null);
+    syncMsg = ''; render(); toast('Đã tắt đồng bộ');
+  } else return false;
+  return true;
+}
+
 /* ---------- trợ lý cải tiến (mở Claude, không tự gửi dữ liệu) ---------- */
 const mask = s => String(s).replace(/\d[\d\s]{7,}\d/g, m => m.replace(/\s/g,'').length >= 8 ? '[đã che]' : m);
 function techInfo(){
@@ -1012,8 +1142,19 @@ var hadSW = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && runRecurring()) render(); });
 
+const oauthBack = handleOAuthReturn();
+if (oauthBack){ try { const t0 = sessionStorage.getItem('tc.tab'); sessionStorage.removeItem('tc.tab'); if (t0) tab = t0; } catch(e){} }
 runRecurring();
 render();
+if (syncOn()){
+  if (tokenOk()) syncNow(false);
+  else if (navigator.onLine && SY.get('auto') !== '0' && !oauthBack){
+    let b = null; try { b = sessionStorage.getItem('tc.bounced'); sessionStorage.setItem('tc.bounced', '1'); } catch(e){}
+    if (!b) googleAuth(true);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastVisSync > 30000 && tokenOk()){ lastVisSync = Date.now(); syncNow(false); } });
+addEventListener('online', () => { if (tokenOk()) syncNow(false); });
 </script>
 </body>
 </html>

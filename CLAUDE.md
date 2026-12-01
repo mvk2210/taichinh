@@ -9,8 +9,8 @@ PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, 
 - `ocr/` — Tesseract.js v6 chạy local (đọc ảnh giao dịch). `ocr/worker.min.js` đã vá 1 chỗ: `t.data` → `t.code` khi truyền ngôn ngữ dạng object. Dữ liệu tiếng Việt ở `ocr/lang/vie-traineddata-gz.b64.txt` (base64 của .gz).
 
 ## Quy tắc bắt buộc
-1. Không thêm bất kỳ request mạng nào ra ngoài, không CDN, không analytics. Giữ thẻ CSP (`connect-src 'self'`).
-2. Dữ liệu: localStorage key `tc.v1`, object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
+1. Không thêm bất kỳ request mạng nào ra ngoài, không CDN, không analytics. Giữ thẻ CSP (`connect-src 'self' https://www.googleapis.com`). Ngoại lệ DUY NHẤT: đồng bộ Google Drive (`syncNow`), chỉ quyền `drive.appdata`, dữ liệu luôn mã hoá AES-GCM bằng mật khẩu đồng bộ trước khi tải lên — không bao giờ gửi dữ liệu chưa mã hoá. Service worker chỉ cache request cùng origin.
+2. Dữ liệu: localStorage key `tc.v1` (cài đặt đồng bộ theo từng máy ở `tc.sync.*`), object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
 3. Giao dịch: `{id,t:'chi'|'thu'|'chuyen',a,c,w,w2?,n,d:'YYYY-MM-DD',c0,u,r?}`. Định kỳ sinh id cố định `${rec.id}_${date}` để không trùng khi gộp.
 4. Không dùng alert/confirm/prompt — dùng `ask()` / `askPw()` có sẵn. Chuỗi hiển thị luôn qua `esc()`.
 5. Giao diện tiếng Việt, mobile-first, tối giản; tôn trọng dark mode; tối đa 3 tab.

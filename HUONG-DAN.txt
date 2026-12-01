@@ -43,3 +43,11 @@ TRỢ LÝ CẢI TIẾN (Cài đặt > Trợ lý cải tiến)
 - Chưa có GitHub: Claude trả file đã sửa, bạn thay vào chỗ host.
 - Trong "Thêm nhanh", nút "Đọc sai? Gửi cho Claude" gửi kèm văn bản đọc được (số tài khoản tự che) để Claude chỉnh bộ đọc.
   Văn bản này có thể chứa tên người nhận/số tiền, nên hãy xem lại trước khi gửi.
+
+ĐỒNG BỘ GOOGLE DRIVE (Cài đặt > Đồng bộ Google Drive)
+- Bật đồng bộ > đặt mật khẩu đồng bộ (dùng CÙNG mật khẩu trên mọi máy) > đăng nhập Google.
+- Dữ liệu được mã hoá AES-256 ngay trong máy rồi mới lưu vào thư mục ẩn của app trên Drive (quyền drive.appdata:
+  app không xem được file khác của bạn, Google không đọc được nội dung).
+- Tự đồng bộ: khi mở app, vài giây sau mỗi lần sửa, và khi quay lại app. Mất mạng vẫn dùng bình thường, có mạng lại sẽ tự đồng bộ.
+- Phiên Google hết hạn sau ~1 giờ; khi mở lại app sẽ tự chuyển qua Google 1–2 giây để đăng nhập lại (tắt được).
+- Quên mật khẩu đồng bộ: dữ liệu trong máy vẫn còn; tắt đồng bộ rồi bật lại với mật khẩu mới trên mọi máy.
