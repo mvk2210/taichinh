@@ -1,0 +1,45 @@
+APP TÀI CHÍNH OFFLINE (index.html, manifest.json, sw.js, icon.svg + thư mục ocr/ — giữ nguyên cấu trúc)
+
+LAPTOP
+- Giải nén, mở index.html bằng Chrome/Edge (hoặc kéo thả vào trình duyệt). Bookmark lại.
+- Luôn mở bằng CÙNG trình duyệt và CÙNG đường dẫn file, vì dữ liệu gắn với trình duyệt đó.
+
+ĐIỆN THOẠI (cài như app, chạy offline)
+- Điện thoại không chạy file HTML cục bộ ổn định, nên cần đưa 4 file lên một chỗ host tĩnh có https
+  (GitHub Pages, Cloudflare Pages, Netlify Drop...). Chỉ có CODE nằm trên đó, không có dữ liệu.
+- Mở link 1 lần -> iPhone: Safari > Chia sẻ > Thêm vào MH chính. Android: Chrome > ⋮ > Cài đặt ứng dụng.
+- Từ đó app chạy offline hoàn toàn, dữ liệu nằm trong máy.
+
+ĐỒNG BỘ LAPTOP <-> ĐIỆN THOẠI
+- Cài đặt > Xuất bản sao lưu có mật khẩu -> chuyển file sang máy kia (AirDrop, cáp, Zalo "Cloud của tôi"...)
+  -> Nhập / gộp từ file. Gộp theo từng giao dịch, không ghi đè; giao dịch đã xoá cũng được đồng bộ.
+
+NHẬP NHANH SỐ TIỀN: 50k = 50.000 · 1.2tr hoặc 1,2tr = 1.200.000 · tính luôn: 45k+30k, 1.2tr/3, (100k+50k)*2
+
+VÍ: Cài đặt > Ví > thêm ví (vd Thẻ ngân hàng), nhập số dư ban đầu. Rút tiền/nạp thẻ dùng "Chuyển ví" (không tính là chi).
+ĐỊNH KỲ: khi thêm giao dịch chọn "Lặp lại: Hàng tháng/Hàng tuần". Mỗi lần mở app sẽ tự ghi các kỳ đến hạn;
+  khoản sắp tới trong 7 ngày hiện ở mục "Sắp đến hạn". Dừng lặp trong Cài đặt.
+NGÂN SÁCH: Cài đặt > Ngân sách: tổng tháng + từng danh mục; xem tiến độ ở tab Thống kê.
+TÌM KIẾM: ô tìm ở tab Giao dịch, tìm trên mọi tháng, gõ không dấu cũng được.
+
+LƯU Ý
+- Xoá dữ liệu duyệt web / gỡ app = mất dữ liệu -> sao lưu định kỳ (Cài đặt hiển thị lần sao lưu gần nhất).
+- Quên mật khẩu file sao lưu thì không giải mã được (AES-256).
+
+THÊM NHANH TỪ ẢNH (nút máy ảnh phía trên nút +)
+- Chọn 1 hoặc nhiều ảnh chụp màn hình: biên lai chuyển khoản, thông báo biến động số dư, màn lịch sử giao dịch.
+  App tự đọc số tiền, Thu/Chi, ngày, nội dung, đoán danh mục và ví (nếu tên ví có tên ngân hàng, vd "Thẻ Techcombank").
+  Kiểm tra / sửa từng dòng rồi bấm Thêm. Dòng nghi trùng với giao dịch đã có sẽ được bỏ chọn sẵn.
+- Ảnh được đọc ngay trên máy bằng Tesseract (thư mục ocr/), không lưu, không gửi đi đâu.
+- Đọc ảnh chỉ chạy khi mở app qua địa chỉ web đã cài (điện thoại; laptop cũng nên mở bằng địa chỉ đó và chọn "Cài đặt ứng dụng").
+  Mở trực tiếp file index.html thì vẫn DÁN nội dung tin nhắn SMS/thông báo vào ô bên dưới được.
+- Mẹo: app nhớ danh mục bạn đã chọn cho cùng một nội dung, lần sau tự gợi ý đúng.
+
+TRỢ LÝ CẢI TIẾN (Cài đặt > Trợ lý cải tiến)
+- Ghi điều muốn thay đổi > "Mở Claude": Claude mở sẵn yêu cầu kèm bối cảnh kỹ thuật của app. Bạn xem lại rồi mới gửi.
+  KHÔNG có số tiền, giao dịch nào được gửi kèm.
+- Nếu app nằm trên GitHub (khuyên dùng, host luôn bằng GitHub Pages): nhập "owner/repo" > Claude sửa thẳng trên kho,
+  GitHub Pages tự cập nhật, app hiện "Đã có bản cập nhật > Tải lại". Claude đọc CLAUDE.md để giữ đúng nguyên tắc của app.
+- Chưa có GitHub: Claude trả file đã sửa, bạn thay vào chỗ host.
+- Trong "Thêm nhanh", nút "Đọc sai? Gửi cho Claude" gửi kèm văn bản đọc được (số tài khoản tự che) để Claude chỉnh bộ đọc.
+  Văn bản này có thể chứa tên người nhận/số tiền, nên hãy xem lại trước khi gửi.

@@ -1,0 +1,19 @@
+# App "Tài chính" — hướng dẫn cho Claude khi cải tiến
+
+PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, số 2: **tối giản**.
+
+## Cấu trúc
+- `index.html` — toàn bộ app (HTML + CSS + JS thuần, không framework, không build).
+- `sw.js` — service worker, cache offline. Tên cache = phiên bản app.
+- `manifest.json`, `icon.svg` — cài như app.
+- `ocr/` — Tesseract.js v6 chạy local (đọc ảnh giao dịch). `ocr/worker.min.js` đã vá 1 chỗ: `t.data` → `t.code` khi truyền ngôn ngữ dạng object. Dữ liệu tiếng Việt ở `ocr/lang/vie-traineddata-gz.b64.txt` (base64 của .gz).
+
+## Quy tắc bắt buộc
+1. Không thêm bất kỳ request mạng nào ra ngoài, không CDN, không analytics. Giữ thẻ CSP (`connect-src 'self'`).
+2. Dữ liệu: localStorage key `tc.v1`, object `S` = {v,u,budget,budgets,wallets,cats,tx,del,rec,repo}. Mọi thay đổi schema phải **tương thích ngược** (migrate trong `load()`) và xử lý trong `merge()` (gộp file sao lưu theo id + `u`, xoá bằng tombstone `del`).
+3. Giao dịch: `{id,t:'chi'|'thu'|'chuyen',a,c,w,w2?,n,d:'YYYY-MM-DD',c0,u,r?}`. Định kỳ sinh id cố định `${rec.id}_${date}` để không trùng khi gộp.
+4. Không dùng alert/confirm/prompt — dùng `ask()` / `askPw()` có sẵn. Chuỗi hiển thị luôn qua `esc()`.
+5. Giao diện tiếng Việt, mobile-first, tối giản; tôn trọng dark mode; tối đa 3 tab.
+6. Mỗi lần thay đổi: tăng `APP_VER` trong index.html **và** tên cache `C` trong sw.js cho khớp (app sẽ hiện "Đã có bản cập nhật").
+7. Bộ đọc giao dịch: `findAmount/findDate/findNote/guessCat/guessWallet/splitChunks/parseChunk`. Khi sửa cho định dạng mới, giữ đúng các định dạng cũ (SMS Techcombank/VCB, biên lai chuyển khoản, màn lịch sử nhiều dòng).
+8. Kiểm tra trước khi commit: mở app bằng `python3 -m http.server`, thêm/sửa/xoá giao dịch, xuất–nhập sao lưu, không lỗi console.
