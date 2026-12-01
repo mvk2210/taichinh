@@ -78,6 +78,7 @@ h3{font-size:15px;margin:0 0 8px}
 .chip{background:var(--chip);border-radius:99px;padding:6px 12px;font-size:14px;border:1px solid transparent}
 .chip.on{background:var(--accent);color:var(--bg)}
 .chip b{margin-left:6px;opacity:.6;font-weight:400}
+.chip>button{background:none;border:0;color:inherit;font:inherit;padding:0}
 input[type=text],input[type=date],input[type=password],input[type=search],input:not([type]),select{width:100%;background:var(--chip);border:1px solid transparent;border-radius:10px;padding:10px 12px;outline:none;font-size:16px}
 input:focus,select:focus{border-color:var(--muted)}
 #q{margin-bottom:4px;background:var(--card);border-color:var(--line)}
@@ -210,6 +211,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
+<dialog id="ren">
+  <form id="rf">
+    <h3 id="rnT"></h3>
+    <input type="text" id="rn1" maxlength="40" autocomplete="off">
+    <div class="row"><span class="sp"></span><button type="button" id="rnC" class="btn">Huỷ</button><button type="submit" class="btn primary">Lưu</button></div>
+  </form>
+</dialog>
 <dialog id="cfm">
   <form id="cf">
     <p id="cfT" style="margin:4px 0 4px"></p>
@@ -223,13 +231,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.6.1';
+const APP_VER = '1.7.0';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
-  cats:{chi:['Ăn uống','Đi lại','Nhà ở','Hoá đơn','Mua sắm','Sức khoẻ','Học tập','Giải trí','Gia đình','Khác'],
-        thu:['Lương','Thưởng','Làm thêm','Khác']},
+  cats:{chi:['Ăn uống','Ăn sáng','Ăn trưa','Ăn tối','Ăn vặt','Cà phê','Nhà hàng','Sinh hoạt phí khác','Bạn bè & Người yêu','Các chi phí khác','Chi phí','Đầu tư','Di chuyển','Bảo dưỡng','Gửi xe','Taxi','Xăng dầu','Gia đình','Dịch vụ gia đình','Sửa chữa nhà cửa','Giải trí','Phim ảnh','Giáo dục','Sách','Kinh doanh','Mua sắm','Giày dép','Phụ kiện','Quần áo','Thiết bị điện tử','Quà tặng & Quyên góp','Cưới hỏi','Tang lễ','Từ thiện','Rút tiền','Sức khoẻ','Chăm sóc cá nhân','Khám chữa bệnh','Thể thao','Thuốc','Tiền nhà + sinh hoạt phí','Cho vay','Trả nợ'],
+        thu:['Được tặng','Lương','Thu nhập khác','Thưởng','Tiền lãi','Trợ cấp','Đi vay','Thu nợ']},
+  cv:1,cx:{chi:{},thu:{}},
   tx:[],del:[],rec:[]};
+const OLD_CATS = {chi:['Ăn uống','Đi lại','Nhà ở','Hoá đơn','Mua sắm','Sức khoẻ','Học tập','Giải trí','Gia đình','Khác'], thu:['Lương','Thưởng','Làm thêm','Khác']};
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const pad = n => String(n).padStart(2,'0');
@@ -251,6 +261,19 @@ let edit = null, fType = 'chi', fCat = null, fW = null, fW2 = null;
 
 // 1.6.1: ví "Ngân hàng điện tử" (id wbank) đổi tên thành "BIDV"; chạy cả khi tải dữ liệu lẫn sau khi gộp sao lưu cũ
 function fixBank(ws){ const w = ws.find(x => x.id === 'wbank'); if (w && w.name === 'Ngân hàng điện tử'){ w.name = 'BIDV'; w.u = Date.now(); return true; } return false; }
+// 1.7.0: bộ danh mục mới. Danh mục mặc định cũ nào chưa dùng thì bỏ; đã dùng (giao dịch, định kỳ, ngân sách) thì giữ. Danh mục tự thêm luôn giữ.
+function migCats(o){
+  const used = new Set([...o.tx.map(x => x.c), ...(Array.isArray(o.rec) ? o.rec.map(x => x.c) : []), ...Object.keys(o.budgets || {})]);
+  const nd = DEF.cats, cur = (o.cats && typeof o.cats === 'object') ? o.cats : {}, res = {};
+  for (const k of ['chi','thu']){
+    const mine = Array.isArray(cur[k]) ? cur[k].map(String) : [];
+    const keep = mine.filter(c => !nd[k].includes(c) && (!OLD_CATS[k].includes(c) || used.has(c)));
+    res[k] = [...nd[k], ...keep];
+  }
+  return res;
+}
+// đổi tên danh mục: đi theo chuỗi đổi tên (cx) tới tên mới nhất
+function resCat(cx, k, c){ let n = 0; while (cx[k] && Object.prototype.hasOwnProperty.call(cx[k], c) && cx[k][c] !== c && n++ < 20) c = cx[k][c]; return c; }
 function load(){
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
@@ -268,6 +291,10 @@ function load(){
     o.wv = 1;
   }
   fixBank(o.wallets);
+  if (!o.cx || typeof o.cx !== 'object') o.cx = {};
+  for (const k of ['chi','thu']) if (!o.cx[k] || typeof o.cx[k] !== 'object') o.cx[k] = {};
+  if (old && !s.cv) o.cats = migCats(o);
+  o.cv = 1;
   for (const k of ['del','rec']) if (!Array.isArray(o[k])) o[k] = [];
   if (!o.budgets || typeof o.budgets !== 'object') o.budgets = {};
   for (const t of o.tx) if (!t.w) t.w = o.wallets[0].id;
@@ -524,7 +551,8 @@ function renderSet(){
   let lb = null; try { lb = localStorage.getItem(KEY_BK); } catch(e){}
   const b = balances();
   const catBlock = (k, title) => `<div class="card"><h3>${title}</h3><div class="chips">${
-    S.cats[k].map((c,i) => `<button class="chip" data-rm="${k}:${i}">${esc(c)}<b>×</b></button>`).join('')}</div>
+    S.cats[k].map((c,i) => `<span class="chip"><button data-ren="${k}:${i}" aria-label="Đổi tên ${esc(c)}">${esc(c)}</button><button data-rm="${k}:${i}" aria-label="Xoá ${esc(c)}"><b>×</b></button></span>`).join('')}</div>
+    <div class="muted" style="margin-top:6px">Chạm tên để đổi · × để xoá</div>
     <div class="row"><input id="new-${k}" placeholder="Thêm danh mục" autocomplete="off"><button class="btn" data-add="${k}">Thêm</button></div></div>`;
   const recs = [...S.rec].sort((a,b) => a.next.localeCompare(b.next));
   $('#v-set').innerHTML = `
@@ -734,7 +762,14 @@ $('#v-set').onclick = async e => {
     const k = t.dataset.add, inp = $('#new-' + k), v = inp.value.trim();
     if (!v) return;
     if (S.cats[k].includes(v)){ toast('Danh mục đã có'); return; }
-    S.cats[k].push(v); save(); render();
+    S.cats[k].push(v); delete S.cx[k][v]; save(); render();
+  } else if (t.dataset.ren){
+    const [k, i] = t.dataset.ren.split(':'), old = S.cats[k][i];
+    const nv = await askText('Đổi tên danh mục', old);
+    if (nv === null) return;
+    if (!nv || nv === old) return;
+    if (S.cats[k].includes(nv)){ toast('Danh mục đã có'); return; }
+    renameCat(k, +i, nv); render(); toast('Đã đổi tên');
   } else if (t.id === 'aiOpen' || t.id === 'aiCopy'){
     const req = $('#aiReq').value.trim();
     if (!req){ toast('Ghi điều bạn muốn cải tiến trước đã'); $('#aiReq').focus(); return; }
@@ -814,11 +849,17 @@ function merge(inc, quiet){
   S.tx = mergeById(S.tx, incTx).filter(t => !del.has(t.id));
   S.rec = mergeById(S.rec, incR).filter(r => !del.has(r.id));
   S.del = [...del];
-  for (const k of ['chi','thu']) S.cats[k] = [...new Set([...S.cats[k], ...((inc.cats && inc.cats[k]) || []).map(String)])];
+  if (inc.cx && typeof inc.cx === 'object') for (const k of ['chi','thu']) if (inc.cx[k] && typeof inc.cx[k] === 'object') for (const [a, b] of Object.entries(inc.cx[k])) if (typeof b === 'string' && !(a in S.cx[k])) S.cx[k][String(a)] = b;
+  const ic0 = {chi:[], thu:[]};
+  for (const k of ['chi','thu']) ic0[k] = ((inc.cats && inc.cats[k]) || []).map(String);
+  const ic = inc.cv ? ic0 : migCats({cats: ic0, tx: incTx, rec: incR, budgets: inc.budgets || {}});
+  for (const k of ['chi','thu']) S.cats[k] = [...new Set([...S.cats[k], ...ic[k]].map(c => resCat(S.cx, k, c)))];
   if ((inc.u||0) > (S.u||0)){
     if (typeof inc.budget === 'number') S.budget = inc.budget;
     if (inc.budgets && typeof inc.budgets === 'object'){ S.budgets = {}; for (const [k,v] of Object.entries(inc.budgets)) if (typeof v === 'number' && v > 0) S.budgets[String(k)] = v; }
   }
+  for (const x of [...S.tx, ...S.rec]) if (x.t === 'chi' || x.t === 'thu'){ const n = resCat(S.cx, x.t, x.c); if (n !== x.c){ x.c = n; x.u = Date.now(); } }
+  for (const a of Object.keys(S.budgets)){ const n = resCat(S.cx, 'chi', a); if (n !== a){ S.budgets[n] = (S.budgets[n] || 0) + S.budgets[a]; delete S.budgets[a]; } }
   for (const id of new Set(S.tx.flatMap(t => [t.w, t.w2]).filter(Boolean))) if (!S.wallets.some(w => w.id === id)) S.wallets.push({id, name:'Ví khôi phục', init:0, u:0});
   runRecurring(); save(); render();
   const diff = S.tx.length - before;
@@ -836,6 +877,28 @@ function ask(msg, ok = 'Đồng ý', danger = false){
     $('#cf').onsubmit = e => { e.preventDefault(); fin(true); };
     d.showModal();
   });
+}
+
+/* ---------- đổi tên danh mục ---------- */
+function askText(title, val){
+  return new Promise(res => {
+    const d = $('#ren'); $('#rnT').textContent = title; $('#rn1').value = val || '';
+    let done = false; const fin = v => { if (done) return; done = true; d.close(); res(v); };
+    $('#rnC').onclick = () => fin(null); d.oncancel = () => fin(null);
+    $('#rf').onsubmit = e => { e.preventDefault(); fin($('#rn1').value.trim()); };
+    d.showModal(); setTimeout(() => { $('#rn1').focus(); $('#rn1').select(); }, 50);
+  });
+}
+// đổi tên: cập nhật giao dịch, định kỳ, ngân sách; ghi vào cx để gộp/đồng bộ không làm tên cũ quay lại
+function renameCat(k, i, nv){
+  const old = S.cats[k][i], now = Date.now();
+  S.cats[k][i] = nv;
+  for (const x of S.tx) if (x.t === k && x.c === old){ x.c = nv; x.u = now; }
+  for (const r of S.rec) if (r.t === k && r.c === old){ r.c = nv; r.u = now; }
+  if (k === 'chi' && old in S.budgets){ S.budgets[nv] = S.budgets[old]; delete S.budgets[old]; }
+  for (const a of Object.keys(S.cx[k])) if (S.cx[k][a] === old) S.cx[k][a] = nv;
+  delete S.cx[k][nv]; S.cx[k][old] = nv;
+  save();
 }
 
 /* ---------- password dialog ---------- */
@@ -887,15 +950,22 @@ async function decrypt(o, pw){
 /* ---------- thêm nhanh từ ảnh / tin nhắn ngân hàng ---------- */
 const KW = [
   ['thu','Lương',['luong','salary','payroll']],
+  ['thu','Tiền lãi',['tien lai','lai suat']],
   ['thu','Thưởng',['thuong','bonus']],
   ['chi','Ăn uống',['grabfood','grab food','shopeefood','shopee food','baemin','befood','be food','highlands','phuc long','starbucks','katinat','cong ca phe','the coffee house','cafe','coffee','ca phe','tra sua','an trua','an sang','an toi','nha hang','restaurant','kfc','lotteria','jollibee','pizza','mcdonald','circle k','gs25','7-eleven','ministop','pho','bun','com tam','banh mi']],
-  ['chi','Đi lại',['grab','xanh sm','xanhsm','gojek','taxi','be group','xang','petrolimex','pvoil','gui xe','vetc','epass','vietjet','vietnam airlines','bamboo airways','vexere','dat ve']],
-  ['chi','Hoá đơn',['evn','tien dien','tien nuoc','nuoc sach','internet','fpt telecom','viettel','vnpt','mobifone','vinaphone','cuoc','hoa don','nap tien dien thoai','truyen hinh','k+']],
-  ['chi','Nhà ở',['tien nha','thue nha','phong tro','tien phong','chung cu','phi dich vu']],
+  ['chi','Taxi',['grab','xanh sm','xanhsm','gojek','taxi','be group','taxi','vetc','epass','vietjet','vietnam airlines','bamboo airways','vexere','dat ve']],
+  ['chi','Xăng dầu',['xang','petrolimex','pvoil']],
+  ['chi','Gửi xe',['gui xe']],
+  ['chi','Sinh hoạt phí khác',['evn','tien dien','tien nuoc','nuoc sach','internet','fpt telecom','viettel','vnpt','mobifone','vinaphone','cuoc','hoa don','nap tien dien thoai','truyen hinh','k+']],
+  ['chi','Tiền nhà + sinh hoạt phí',['tien nha','thue nha','phong tro','tien phong','chung cu','phi dich vu']],
   ['chi','Mua sắm',['shopee','lazada','tiki','tiktok shop','winmart','coopmart','co.opmart','bach hoa xanh','aeon','lotte mart','uniqlo','dien may xanh','the gioi di dong','cellphones','fpt shop','ikea']],
-  ['chi','Sức khoẻ',['nha thuoc','pharmacity','long chau','an khang','benh vien','phong kham','vinmec','gym','yoga']],
-  ['chi','Giải trí',['cgv','lotte cinema','bhd','galaxy cinema','netflix','spotify','youtube premium','steam','game']],
-  ['chi','Học tập',['fahasa','sach','hoc phi','khoa hoc','udemy','coursera']],
+  ['chi','Thuốc',['nha thuoc','pharmacity','long chau','an khang']],
+  ['chi','Khám chữa bệnh',['benh vien','phong kham','vinmec']],
+  ['chi','Thể thao',['gym','yoga']],
+  ['chi','Phim ảnh',['cgv','lotte cinema','bhd','galaxy cinema']],
+  ['chi','Giải trí',['netflix','spotify','youtube premium','steam','game']],
+  ['chi','Sách',['fahasa','sach']],
+  ['chi','Giáo dục',['hoc phi','khoa hoc','udemy','coursera']],
   ['chi','Gia đình',['bo me','gui me','gui bo','bieu']]
 ];
 const BANKS = [['techcombank','tcb'],['vietcombank','vcb'],['bidv'],['vietinbank','ctg'],['agribank'],['mbbank','mb bank'],['tpbank'],['vpbank'],['acb'],['sacombank','stb'],['vib'],['hdbank'],['ocb'],['shinhan'],['momo'],['zalopay','zalo pay'],['shopeepay','shopee pay'],['timo'],['cake'],['tien mat','cash']];
@@ -952,7 +1022,8 @@ function guessCat(t, n, note){
   if (nn){ for (let i = S.tx.length - 1; i >= 0; i--){ const x = S.tx[i]; if (x.t === t && x.n && norm(x.n) === nn) return x.c; } }
   const cats = S.cats[t];
   for (const [tt, cat, kws] of KW) if (tt === t && cats.includes(cat) && kws.some(k => hasKw(n, k))) return cat;
-  return cats.includes('Khác') ? 'Khác' : cats[0];
+  const fb = t === 'chi' ? 'Các chi phí khác' : 'Thu nhập khác';
+  return cats.includes(fb) ? fb : cats.includes('Khác') ? 'Khác' : cats[0];
 }
 function guessWallet(n){
   for (const al of BANKS){
