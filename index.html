@@ -78,6 +78,8 @@ h3{font-size:15px;margin:0 0 8px}
 .chip{background:var(--chip);border-radius:99px;padding:6px 12px;font-size:14px;border:1px solid transparent}
 .chip.on{background:var(--accent);color:var(--bg)}
 .chip b{margin-left:6px;opacity:.6;font-weight:400}
+.chip.grp>button:first-child{font-weight:600}
+.kv .bgrp{font-weight:600}.kv .bsub{padding-left:14px;color:var(--muted)}
 .sub{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px 0 2px 10px;border-left:2px solid var(--chip);margin-left:4px}
 .chip>button{background:none;border:0;color:inherit;font:inherit;padding:0}
 input[type=text],input[type=date],input[type=password],input[type=search],input:not([type]),select{width:100%;background:var(--chip);border:1px solid transparent;border-radius:10px;padding:10px 12px;outline:none;font-size:16px}
@@ -219,6 +221,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="row"><span class="sp"></span><button type="button" id="rnC" class="btn">Huỷ</button><button type="submit" class="btn primary">Lưu</button></div>
   </form>
 </dialog>
+<dialog id="ced">
+  <form id="cef">
+    <h3>Sửa danh mục</h3>
+    <input type="text" id="ce1" maxlength="40" autocomplete="off" aria-label="Tên danh mục">
+    <div class="lbl">Thuộc nhóm</div>
+    <select id="ceP" aria-label="Thuộc nhóm"></select>
+    <div class="muted" id="ceN" style="margin-top:4px"></div>
+    <div class="lbl">Thứ tự</div>
+    <div class="row" style="margin-top:4px"><button type="button" id="ceUp" class="btn">↑ Lên</button><button type="button" id="ceDn" class="btn">↓ Xuống</button><span class="sp"></span></div>
+    <div class="row"><span class="sp"></span><button type="button" id="ceC" class="btn">Đóng</button><button type="submit" class="btn primary">Lưu</button></div>
+  </form>
+</dialog>
 <dialog id="cfm">
   <form id="cf">
     <p id="cfT" style="margin:4px 0 4px"></p>
@@ -232,28 +246,56 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.7.1';
+const APP_VER = '1.7.2';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
-  cats:{chi:['Ăn uống','Ăn sáng','Ăn trưa','Ăn tối','Ăn vặt','Cà phê','Nhà hàng','Sinh hoạt phí khác','Bạn bè & Người yêu','Các chi phí khác','Chi phí','Đầu tư','Di chuyển','Bảo dưỡng','Gửi xe','Taxi','Xăng dầu','Gia đình','Dịch vụ gia đình','Sửa chữa nhà cửa','Giải trí','Phim ảnh','Giáo dục','Sách','Kinh doanh','Mua sắm','Giày dép','Phụ kiện','Quần áo','Thiết bị điện tử','Quà tặng & Quyên góp','Cưới hỏi','Tang lễ','Từ thiện','Rút tiền','Sức khoẻ','Chăm sóc cá nhân','Khám chữa bệnh','Thể thao','Thuốc','Tiền nhà + sinh hoạt phí','Cho vay','Trả nợ'],
-        thu:['Được tặng','Lương','Thu nhập khác','Thưởng','Tiền lãi','Trợ cấp','Đi vay','Thu nợ']},
-  cv:1,cx:{chi:{},thu:{}},
+  cats:{chi:['Ăn uống','Ăn sáng','Ăn trưa','Ăn tối','Ăn vặt','Cà phê','Nhà hàng','Nhà ở','Tiền nhà + sinh hoạt phí','Sinh hoạt phí khác','Sửa chữa nhà cửa','Di chuyển','Xăng dầu','Gửi xe','Taxi','Bảo dưỡng','Mua sắm','Quần áo','Giày dép','Phụ kiện','Thiết bị điện tử','Sức khoẻ','Khám chữa bệnh','Thuốc','Thể thao','Chăm sóc cá nhân','Gia đình','Dịch vụ gia đình','Giáo dục','Sách','Giải trí','Phim ảnh','Bạn bè & Người yêu','Quà tặng & Quyên góp','Cưới hỏi','Tang lễ','Từ thiện','Tài chính','Đầu tư','Kinh doanh','Cho vay','Trả nợ','Rút tiền','Các chi phí khác','Chi phí'],
+        thu:['Lương','Thưởng','Trợ cấp','Tiền lãi','Được tặng','Thu nhập khác','Thu nợ','Đi vay']},
+  cv:2,cx:{chi:{},thu:{}},cg:{chi:{},thu:{}},cgu:0,
   tx:[],del:[],rec:[]};
 const OLD_CATS = {chi:['Ăn uống','Đi lại','Nhà ở','Hoá đơn','Mua sắm','Sức khoẻ','Học tập','Giải trí','Gia đình','Khác'], thu:['Lương','Thưởng','Làm thêm','Khác']};
-// 1.7.1: gom nhóm hiển thị danh mục (dữ liệu vẫn phẳng). Tên nhóm đi theo đổi tên (cx).
-const CGROUPS = {chi:{'Ăn uống':['Ăn sáng','Ăn trưa','Ăn tối','Ăn vặt','Cà phê','Nhà hàng','Sinh hoạt phí khác'],'Di chuyển':['Bảo dưỡng','Gửi xe','Taxi','Xăng dầu'],'Gia đình':['Dịch vụ gia đình','Sửa chữa nhà cửa'],'Giải trí':['Phim ảnh'],'Giáo dục':['Sách'],'Mua sắm':['Giày dép','Phụ kiện','Quần áo','Thiết bị điện tử'],'Quà tặng & Quyên góp':['Cưới hỏi','Tang lễ','Từ thiện'],'Sức khoẻ':['Chăm sóc cá nhân','Khám chữa bệnh','Thể thao','Thuốc']}, thu:{}};
-// trả về [{p: tên nhóm/danh mục gốc, ch: [con]}] theo thứ tự trong S.cats[k]
+// 1.7.2: nhóm danh mục lưu trong S.cg = {chi:{con: cha}, thu:{}} (chỉ 2 cấp), người dùng sửa được. Thứ tự = thứ tự trong S.cats.
+// S.cgu = lúc sửa cấu trúc (nhóm/thứ tự) gần nhất, để gộp/đồng bộ lấy cấu trúc mới hơn.
+const CGROUPS = {chi:{'Ăn uống':['Ăn sáng','Ăn trưa','Ăn tối','Ăn vặt','Cà phê','Nhà hàng'],'Nhà ở':['Tiền nhà + sinh hoạt phí','Sinh hoạt phí khác','Sửa chữa nhà cửa'],'Di chuyển':['Xăng dầu','Gửi xe','Taxi','Bảo dưỡng'],'Mua sắm':['Quần áo','Giày dép','Phụ kiện','Thiết bị điện tử'],'Sức khoẻ':['Khám chữa bệnh','Thuốc','Thể thao','Chăm sóc cá nhân'],'Gia đình':['Dịch vụ gia đình'],'Giáo dục':['Sách'],'Giải trí':['Phim ảnh','Bạn bè & Người yêu'],'Quà tặng & Quyên góp':['Cưới hỏi','Tang lễ','Từ thiện'],'Tài chính':['Đầu tư','Kinh doanh','Cho vay','Trả nợ','Rút tiền'],'Các chi phí khác':['Chi phí']}, thu:{}};
+const NEW172 = {chi:['Nhà ở','Tài chính'], thu:[]}; // nhóm mới thêm ở 1.7.2
+for (const k of ['chi','thu']) for (const [p, cs] of Object.entries(CGROUPS[k])) for (const c of cs) DEF.cg[k][c] = p;
+// dọn S.cg: theo tên mới nhất (cx), bỏ mục/nhóm không còn, chỉ 2 cấp
+function cleanCg(o){
+  if (!o.cg || typeof o.cg !== 'object') o.cg = {};
+  for (const k of ['chi','thu']){
+    const src = (o.cg[k] && typeof o.cg[k] === 'object') ? o.cg[k] : {}, list = o.cats[k], m = {};
+    for (const [c0, p0] of Object.entries(src)){
+      if (typeof p0 !== 'string') continue;
+      const c = resCat(o.cx, k, c0), p = resCat(o.cx, k, p0);
+      if (c !== p && list.includes(c) && list.includes(p)) m[c] = p;
+    }
+    for (const c of Object.keys(m)) if (m[m[c]]) delete m[c]; // nhóm cha không được nằm trong nhóm khác
+    o.cg[k] = m;
+  }
+}
+// trả về [{p: tên nhóm/danh mục gốc, ch: [con]}] theo thứ tự trong list
 function catTree(k, list){
-  const g = CGROUPS[k] || {}, cx = (typeof S !== 'undefined' && S.cx) || {}, par = {}, kids = {};
-  for (const [pp, cs] of Object.entries(g)){ const P = resCat(cx, k, pp); kids[P] = []; for (const c of cs) par[resCat(cx, k, c)] = P; }
+  const par = (typeof S !== 'undefined' && S.cg && S.cg[k]) || {}, kids = {};
   const out = [], seen = new Set();
   for (const c of list){
     const P = par[c];
-    if (P && list.includes(P)){ (kids[P] = kids[P] || []).push(c); continue; }
+    if (P && list.includes(P) && !par[P]){ (kids[P] = kids[P] || []).push(c); continue; }
     if (!seen.has(c)){ seen.add(c); out.push({p:c, ch:kids[c] = kids[c] || []}); }
   }
   return out;
+}
+// danh sách phẳng theo nhóm, dùng cho ô chọn: [{c, sub}]
+const flatCats = (k, list = S.cats[k]) => catTree(k, list).flatMap(n => [{c:n.p, sub:false}, ...n.ch.map(c => ({c, sub:true}))]);
+const catOpt = (c, sub, sel) => `<option value="${esc(c)}" ${sel?'selected':''}>${sub ? '\u00a0\u00a0· ' : ''}${esc(c)}</option>`;
+// 1.7.2: sắp lại danh mục có sẵn theo nhóm (giữ tên đã đổi, giữ mục tự thêm ở cuối, mục mặc định đã xoá không quay lại)
+function reorg172(o){
+  for (const k of ['chi','thu']){
+    const mine = o.cats[k], def = DEF.cats[k].map(c => resCat(o.cx, k, c));
+    const keepDef = def.filter((c, i) => mine.includes(c) || NEW172[k].includes(DEF.cats[k][i]));
+    o.cats[k] = [...new Set([...keepDef, ...mine])];
+  }
+  o.cg = clone(DEF.cg); cleanCg(o);
 }
 let fOpen = null; // nhóm đang mở trong form
 const $ = s => document.querySelector(s);
@@ -310,7 +352,10 @@ function load(){
   if (!o.cx || typeof o.cx !== 'object') o.cx = {};
   for (const k of ['chi','thu']) if (!o.cx[k] || typeof o.cx[k] !== 'object') o.cx[k] = {};
   if (old && !s.cv) o.cats = migCats(o);
-  o.cv = 1;
+  if (old && (s.cv || 0) < 2) reorg172(o);
+  o.cv = 2;
+  if (typeof o.cgu !== 'number') o.cgu = 0;
+  cleanCg(o);
   for (const k of ['del','rec']) if (!Array.isArray(o[k])) o[k] = [];
   if (!o.budgets || typeof o.budgets !== 'object') o.budgets = {};
   for (const t of o.tx) if (!t.w) t.w = o.wallets[0].id;
@@ -491,10 +536,10 @@ function renderFilters(){
   if (multi) h += `<select id="lfW" class="${lf.w?'on':''}" aria-label="Lọc theo ví"><option value="">Mọi ví</option>${S.wallets.map(w => `<option value="${esc(w.id)}" ${w.id===lf.w?'selected':''}>${esc(w.name)}</option>`).join('')}</select>`;
   if (lf.t !== 'chuyen'){
     const used = new Set(monthTx().filter(t => t.t !== 'chuyen' && (!lf.t || t.t === lf.t)).map(t => t.c));
-    let cats = lf.t ? [...S.cats[lf.t]] : [...new Set([...S.cats.chi, ...S.cats.thu])];
-    for (const c of used) if (!cats.includes(c)) cats.push(c);
-    if (lf.c && !cats.includes(lf.c)) cats.push(lf.c);
-    h += `<select id="lfC" class="${lf.c?'on':''}" aria-label="Lọc theo danh mục"><option value="">Mọi danh mục</option>${cats.map(c => `<option value="${esc(c)}" ${c===lf.c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+    const items = lf.t ? flatCats(lf.t) : [...flatCats('chi'), ...flatCats('thu')], have = new Set(items.map(x => x.c));
+    for (const c of [...used, lf.c]) if (c && !have.has(c)){ have.add(c); items.push({c, sub:false}); }
+    const seen = new Set(), opts = items.filter(x => !seen.has(x.c) && seen.add(x.c));
+    h += `<select id="lfC" class="${lf.c?'on':''}" aria-label="Lọc theo danh mục"><option value="">Mọi danh mục</option>${opts.map(x => catOpt(x.c, x.sub, x.c===lf.c)).join('')}</select>`;
   }
   $('#flt').innerHTML = h;
 }
@@ -566,11 +611,11 @@ function renderStats(){
 function renderSet(){
   let lb = null; try { lb = localStorage.getItem(KEY_BK); } catch(e){}
   const b = balances();
-  const cchip = (k, c) => { const i = S.cats[k].indexOf(c); return `<span class="chip"><button data-ren="${k}:${i}" aria-label="Đổi tên ${esc(c)}">${esc(c)}</button><button data-rm="${k}:${i}" aria-label="Xoá ${esc(c)}"><b>×</b></button></span>`; };
-  const catBlock = (k, title) => `<div class="card"><h3>${title}</h3><div class="chips">${
-    catTree(k, S.cats[k]).map(n => cchip(k, n.p) + (n.ch.length ? `<div class="sub">${n.ch.map(c => cchip(k, c)).join('')}</div>` : '')).join('')}</div>
-    <div class="muted" style="margin-top:6px">Chạm tên để đổi · × để xoá · nhóm con nằm dưới nhóm cha</div>
-    <div class="row"><input id="new-${k}" placeholder="Thêm danh mục" autocomplete="off"><button class="btn" data-add="${k}">Thêm</button></div></div>`;
+  const cchip = (k, c, top) => { const i = S.cats[k].indexOf(c); return `<span class="chip${top?' grp':''}"><button data-ren="${k}:${i}" aria-label="Sửa ${esc(c)}">${esc(c)}</button><button data-rm="${k}:${i}" aria-label="Xoá ${esc(c)}"><b>×</b></button></span>`; };
+  const catBlock = (k, title) => { const tree = catTree(k, S.cats[k]); return `<div class="card"><h3>${title}</h3><div class="chips">${
+    tree.map(n => cchip(k, n.p, n.ch.length) + (n.ch.length ? `<div class="sub">${n.ch.map(c => cchip(k, c)).join('')}</div>` : '')).join('')}</div>
+    <div class="muted" style="margin-top:6px">Chạm tên để đổi tên, chuyển nhóm, đổi thứ tự · × để xoá</div>
+    <div class="row"><input id="new-${k}" placeholder="Thêm danh mục" autocomplete="off"></div><div class="row" style="margin-top:6px"><select id="newp-${k}" aria-label="Thuộc nhóm" style="flex:1;min-width:0"><option value="">Nhóm chính</option>${tree.map(n => `<option value="${esc(n.p)}">trong ${esc(n.p)}</option>`).join('')}</select><button class="btn" data-add="${k}">Thêm</button></div></div>`; };
   const recs = [...S.rec].sort((a,b) => a.next.localeCompare(b.next));
   $('#v-set').innerHTML = `
     <div class="card"><h3>Ví</h3>
@@ -583,7 +628,7 @@ function renderSet(){
     <div class="card"><h3>Ngân sách</h3>
       <div class="kv"><span>Tổng chi mỗi tháng</span><input id="budget" inputmode="text" placeholder="không đặt" value="${S.budget ? amtStr(S.budget) : ''}"></div>
       <div class="lbl">Theo danh mục (để trống = không đặt)</div>
-      <div class="kv">${S.cats.chi.map(c => `<span>${esc(c)}</span><input data-bc="${esc(c)}" inputmode="text" placeholder="—" value="${S.budgets[c] ? amtStr(S.budgets[c]) : ''}">`).join('')}</div>
+      <div class="kv">${flatCats('chi').map(({c, sub}) => `<span class="${sub?'bsub':'bgrp'}">${esc(c)}</span><input data-bc="${esc(c)}" inputmode="text" placeholder="—" value="${S.budgets[c] ? amtStr(S.budgets[c]) : ''}">`).join('')}</div>
       <div class="row"><button class="btn" id="saveBudget">Lưu ngân sách</button></div></div>
 
     <div class="card"><h3>Giao dịch định kỳ</h3>
@@ -779,19 +824,20 @@ $('#v-set').onclick = async e => {
     if (S.cats[k].length <= 1){ toast('Cần giữ ít nhất 1 danh mục'); return; }
     const name = S.cats[k][i];
     if (!(await ask(`Xoá danh mục "${name}"? Các giao dịch cũ vẫn giữ nguyên.`, 'Xoá', true))) return;
-    S.cats[k].splice(+i, 1); if (k === 'chi') delete S.budgets[name]; save(); render();
+    S.cats[k].splice(+i, 1); if (k === 'chi') delete S.budgets[name];
+    delete S.cg[k][name]; for (const c of Object.keys(S.cg[k])) if (S.cg[k][c] === name) delete S.cg[k][c]; // mục con thành nhóm chính
+    S.cgu = Date.now(); save(); render();
   } else if (t.dataset.add){
     const k = t.dataset.add, inp = $('#new-' + k), v = inp.value.trim();
     if (!v) return;
     if (S.cats[k].includes(v)){ toast('Danh mục đã có'); return; }
-    S.cats[k].push(v); delete S.cx[k][v]; save(); render();
+    const pp = $('#newp-' + k).value;
+    S.cats[k].push(v); delete S.cx[k][v];
+    if (pp && S.cats[k].includes(pp) && !S.cg[k][pp]){ S.cg[k][v] = pp; moveIntoGroup(k, v); }
+    S.cgu = Date.now(); save(); render(); toast('Đã thêm');
   } else if (t.dataset.ren){
-    const [k, i] = t.dataset.ren.split(':'), old = S.cats[k][i];
-    const nv = await askText('Đổi tên danh mục', old);
-    if (nv === null) return;
-    if (!nv || nv === old) return;
-    if (S.cats[k].includes(nv)){ toast('Danh mục đã có'); return; }
-    renameCat(k, +i, nv); render(); toast('Đã đổi tên');
+    const [k, i] = t.dataset.ren.split(':');
+    await editCat(k, S.cats[k][i]);
   } else if (t.id === 'aiOpen' || t.id === 'aiCopy'){
     const req = $('#aiReq').value.trim();
     if (!req){ toast('Ghi điều bạn muốn cải tiến trước đã'); $('#aiReq').focus(); return; }
@@ -875,7 +921,20 @@ function merge(inc, quiet){
   const ic0 = {chi:[], thu:[]};
   for (const k of ['chi','thu']) ic0[k] = ((inc.cats && inc.cats[k]) || []).map(String);
   const ic = inc.cv ? ic0 : migCats({cats: ic0, tx: incTx, rec: incR, budgets: inc.budgets || {}});
-  for (const k of ['chi','thu']) S.cats[k] = [...new Set([...S.cats[k], ...ic[k]].map(c => resCat(S.cx, k, c)))];
+  const incNewer = inc.cv >= 2 && inc.cg && typeof inc.cg === 'object' && (+inc.cgu || 0) > (S.cgu || 0);
+  const loc0 = {chi:[...S.cats.chi], thu:[...S.cats.thu]};
+  for (const k of ['chi','thu']) S.cats[k] = [...new Set((incNewer ? [...ic[k], ...S.cats[k]] : [...S.cats[k], ...ic[k]]).map(c => resCat(S.cx, k, c)))];
+  // 1.7.2: nhóm danh mục — lấy cấu trúc của bên sửa sau cùng, bên kia chỉ bổ sung mục chưa có nhóm
+  if (inc.cg && typeof inc.cg === 'object'){
+    for (const k of ['chi','thu']){
+      const a = S.cg[k] || {}, b = (inc.cg[k] && typeof inc.cg[k] === 'object') ? inc.cg[k] : {};
+      const ik = new Set(ic[k].map(c => resCat(S.cx, k, c))), lk = new Set(loc0[k]);
+      const only = (m, known) => Object.fromEntries(Object.entries(m).filter(([c]) => !known.has(resCat(S.cx, k, c))));
+      S.cg[k] = incNewer ? Object.assign(only(a, ik), b) : Object.assign(only(b, lk), a);
+    }
+    if (incNewer) S.cgu = +inc.cgu;
+  }
+  cleanCg(S);
   if ((inc.u||0) > (S.u||0)){
     if (typeof inc.budget === 'number') S.budget = inc.budget;
     if (inc.budgets && typeof inc.budgets === 'object'){ S.budgets = {}; for (const [k,v] of Object.entries(inc.budgets)) if (typeof v === 'number' && v > 0) S.budgets[String(k)] = v; }
@@ -920,7 +979,61 @@ function renameCat(k, i, nv){
   if (k === 'chi' && old in S.budgets){ S.budgets[nv] = S.budgets[old]; delete S.budgets[old]; }
   for (const a of Object.keys(S.cx[k])) if (S.cx[k][a] === old) S.cx[k][a] = nv;
   delete S.cx[k][nv]; S.cx[k][old] = nv;
+  if (S.cg[k][old]){ S.cg[k][nv] = S.cg[k][old]; delete S.cg[k][old]; }
+  for (const c of Object.keys(S.cg[k])) if (S.cg[k][c] === old) S.cg[k][c] = nv;
   save();
+}
+
+/* ---------- sửa danh mục: tên · nhóm · thứ tự ---------- */
+// đưa c về cuối nhóm của nó trong S.cats (ngay sau mục cuối cùng của nhóm)
+function moveIntoGroup(k, c){
+  const L = S.cats[k], p = S.cg[k][c]; if (!p) return;
+  L.splice(L.indexOf(c), 1);
+  let at = L.indexOf(p);
+  L.forEach((x, j) => { if (S.cg[k][x] === p) at = Math.max(at, j); });
+  L.splice(at + 1, 0, c);
+}
+// đổi chỗ với mục cùng cấp kề trên/dưới
+function moveCat(k, c, dir){
+  const tree = catTree(k, S.cats[k]), p = S.cg[k][c];
+  const sib = p ? (tree.find(n => n.p === p) || {ch:[]}).ch : tree.map(n => n.p);
+  const j = sib.indexOf(c), o = sib[j + dir];
+  if (j < 0 || o === undefined) return false;
+  const L = S.cats[k], a = L.indexOf(c), b = L.indexOf(o);
+  L[a] = o; L[b] = c; S.cgu = Date.now(); save(); render();
+  return true;
+}
+function editCat(k, c){
+  return new Promise(res => {
+    const d = $('#ced');
+    const fill = () => {
+      const kids = S.cats[k].filter(x => S.cg[k][x] === c), tops = catTree(k, S.cats[k]).map(n => n.p).filter(x => x !== c);
+      $('#ce1').value = c;
+      $('#ceP').innerHTML = `<option value="">— Nhóm chính —</option>` + tops.map(x => `<option value="${esc(x)}" ${S.cg[k][c]===x?'selected':''}>${esc(x)}</option>`).join('');
+      $('#ceP').disabled = kids.length > 0;
+      $('#ceN').textContent = kids.length ? `Đang là nhóm có ${kids.length} mục con, nên không chuyển vào nhóm khác được.` : '';
+    };
+    fill();
+    let done = false; const fin = v => { if (done) return; done = true; d.close(); res(v); };
+    $('#ceC').onclick = () => fin(false); d.oncancel = () => fin(false);
+    $('#ceUp').onclick = () => { if (!moveCat(k, c, -1)) toast('Đã ở đầu'); };
+    $('#ceDn').onclick = () => { if (!moveCat(k, c, 1)) toast('Đã ở cuối'); };
+    $('#cef').onsubmit = e => {
+      e.preventDefault();
+      const nv = $('#ce1').value.trim(), np = $('#ceP').disabled ? (S.cg[k][c] || '') : $('#ceP').value;
+      if (!nv){ toast('Tên không được trống'); return; }
+      if (nv !== c && S.cats[k].includes(nv)){ toast('Danh mục đã có'); return; }
+      let msg = '';
+      if (nv !== c){ renameCat(k, S.cats[k].indexOf(c), nv); c = nv; msg = 'Đã đổi tên'; }
+      if (np !== (S.cg[k][c] || '')){
+        if (np) { S.cg[k][c] = np; moveIntoGroup(k, c); } else delete S.cg[k][c];
+        S.cgu = Date.now(); save(); msg = np ? `Đã chuyển vào ${np}` : 'Đã chuyển ra nhóm chính';
+      }
+      render(); if (msg) toast(msg);
+      fin(true);
+    };
+    d.showModal();
+  });
 }
 
 /* ---------- password dialog ---------- */
@@ -1138,7 +1251,7 @@ function drawQuick(){
     <div class="row" style="margin:0"><input type="checkbox" data-k="ok" ${x.ok?'checked':''} aria-label="Chọn">
       <input data-k="a" inputmode="text" value="${x.a?amtStr(x.a):''}" placeholder="Số tiền" style="font-weight:600">
       <select data-k="t" style="flex:0 0 76px"><option value="chi" ${x.t==='chi'?'selected':''}>Chi</option><option value="thu" ${x.t==='thu'?'selected':''}>Thu</option></select></div>
-    <div class="row" style="margin-top:6px"><select data-k="c">${S.cats[x.t].map(c => `<option ${c===x.c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <div class="row" style="margin-top:6px"><select data-k="c">${flatCats(x.t).map(o => catOpt(o.c, o.sub, o.c===x.c)).join('')}${S.cats[x.t].includes(x.c) ? '' : catOpt(x.c, false, true)}</select>
       <input type="date" data-k="d" value="${x.d}" style="flex:0 0 46%"></div>
     <div class="row" style="margin-top:6px"><input data-k="n" value="${esc(x.n)}" placeholder="Ghi chú">${S.wallets.length > 1 ? `<select data-k="w" style="flex:0 0 40%">${S.wallets.map(w => `<option value="${esc(w.id)}" ${w.id===x.w?'selected':''}>${esc(w.name)}</option>`).join('')}</select>` : ''}</div>
     <div class="muted" style="margin-top:4px">${esc(x.src)}${x.dup?' · <span class="neg">có thể trùng với giao dịch đã có</span>':''}${!x.a?' · <span class="neg">không đọc được số tiền, nhập tay</span>':''}</div></div>`).join('');
