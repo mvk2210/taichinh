@@ -78,6 +78,7 @@ h3{font-size:15px;margin:0 0 8px}
 .chip{background:var(--chip);border-radius:99px;padding:6px 12px;font-size:14px;border:1px solid transparent}
 .chip.on{background:var(--accent);color:var(--bg)}
 .chip b{margin-left:6px;opacity:.6;font-weight:400}
+.sub{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px 0 2px 10px;border-left:2px solid var(--chip);margin-left:4px}
 .chip>button{background:none;border:0;color:inherit;font:inherit;padding:0}
 input[type=text],input[type=date],input[type=password],input[type=search],input:not([type]),select{width:100%;background:var(--chip);border:1px solid transparent;border-radius:10px;padding:10px 12px;outline:none;font-size:16px}
 input:focus,select:focus{border-color:var(--muted)}
@@ -231,7 +232,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.7.0';
+const APP_VER = '1.7.1';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -240,6 +241,21 @@ const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   cv:1,cx:{chi:{},thu:{}},
   tx:[],del:[],rec:[]};
 const OLD_CATS = {chi:['Ăn uống','Đi lại','Nhà ở','Hoá đơn','Mua sắm','Sức khoẻ','Học tập','Giải trí','Gia đình','Khác'], thu:['Lương','Thưởng','Làm thêm','Khác']};
+// 1.7.1: gom nhóm hiển thị danh mục (dữ liệu vẫn phẳng). Tên nhóm đi theo đổi tên (cx).
+const CGROUPS = {chi:{'Ăn uống':['Ăn sáng','Ăn trưa','Ăn tối','Ăn vặt','Cà phê','Nhà hàng','Sinh hoạt phí khác'],'Di chuyển':['Bảo dưỡng','Gửi xe','Taxi','Xăng dầu'],'Gia đình':['Dịch vụ gia đình','Sửa chữa nhà cửa'],'Giải trí':['Phim ảnh'],'Giáo dục':['Sách'],'Mua sắm':['Giày dép','Phụ kiện','Quần áo','Thiết bị điện tử'],'Quà tặng & Quyên góp':['Cưới hỏi','Tang lễ','Từ thiện'],'Sức khoẻ':['Chăm sóc cá nhân','Khám chữa bệnh','Thể thao','Thuốc']}, thu:{}};
+// trả về [{p: tên nhóm/danh mục gốc, ch: [con]}] theo thứ tự trong S.cats[k]
+function catTree(k, list){
+  const g = CGROUPS[k] || {}, cx = (typeof S !== 'undefined' && S.cx) || {}, par = {}, kids = {};
+  for (const [pp, cs] of Object.entries(g)){ const P = resCat(cx, k, pp); kids[P] = []; for (const c of cs) par[resCat(cx, k, c)] = P; }
+  const out = [], seen = new Set();
+  for (const c of list){
+    const P = par[c];
+    if (P && list.includes(P)){ (kids[P] = kids[P] || []).push(c); continue; }
+    if (!seen.has(c)){ seen.add(c); out.push({p:c, ch:kids[c] = kids[c] || []}); }
+  }
+  return out;
+}
+let fOpen = null; // nhóm đang mở trong form
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const pad = n => String(n).padStart(2,'0');
@@ -550,9 +566,10 @@ function renderStats(){
 function renderSet(){
   let lb = null; try { lb = localStorage.getItem(KEY_BK); } catch(e){}
   const b = balances();
+  const cchip = (k, c) => { const i = S.cats[k].indexOf(c); return `<span class="chip"><button data-ren="${k}:${i}" aria-label="Đổi tên ${esc(c)}">${esc(c)}</button><button data-rm="${k}:${i}" aria-label="Xoá ${esc(c)}"><b>×</b></button></span>`; };
   const catBlock = (k, title) => `<div class="card"><h3>${title}</h3><div class="chips">${
-    S.cats[k].map((c,i) => `<span class="chip"><button data-ren="${k}:${i}" aria-label="Đổi tên ${esc(c)}">${esc(c)}</button><button data-rm="${k}:${i}" aria-label="Xoá ${esc(c)}"><b>×</b></button></span>`).join('')}</div>
-    <div class="muted" style="margin-top:6px">Chạm tên để đổi · × để xoá</div>
+    catTree(k, S.cats[k]).map(n => cchip(k, n.p) + (n.ch.length ? `<div class="sub">${n.ch.map(c => cchip(k, c)).join('')}</div>` : '')).join('')}</div>
+    <div class="muted" style="margin-top:6px">Chạm tên để đổi · × để xoá · nhóm con nằm dưới nhóm cha</div>
     <div class="row"><input id="new-${k}" placeholder="Thêm danh mục" autocomplete="off"><button class="btn" data-add="${k}">Thêm</button></div></div>`;
   const recs = [...S.rec].sort((a,b) => a.next.localeCompare(b.next));
   $('#v-set').innerHTML = `
@@ -600,7 +617,7 @@ function renderSet(){
 
 /* ---------- add / edit ---------- */
 function openTx(t){
-  edit = t || null;
+  edit = t || null; fOpen = null;
   $('#dlgT').textContent = t ? 'Sửa giao dịch' : 'Thêm giao dịch';
   fType = t ? t.t : (lf.t || 'chi');
   fCat = t ? t.c : (lf.c && lf.t && S.cats[lf.t].includes(lf.c) ? lf.c : null);
@@ -632,7 +649,12 @@ function drawForm(){
     const cats = [...S.cats[fType]];
     if (fCat && !cats.includes(fCat)) cats.push(fCat);
     if (!fCat || !cats.includes(fCat)) fCat = cats[0];
-    $('#cats').innerHTML = cats.map(c => `<button type="button" class="chip ${c===fCat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    const tree = catTree(fType, cats), grp = tree.find(n => n.p === fCat || n.ch.includes(fCat));
+    if (fOpen === null || (fOpen && !tree.some(n => n.p === fOpen))) fOpen = grp ? grp.p : '';
+    const chip = (c, on, x = '') => `<button type="button" class="chip ${on?'on':''}" data-c="${esc(c)}">${esc(c)}${x}</button>`;
+    const open = tree.find(n => n.p === fOpen && n.ch.length);
+    $('#cats').innerHTML = tree.map(n => chip(n.p, n.p === fCat || n.ch.includes(fCat), n.ch.length ? `<b>${n.p === fOpen ? '▴' : '▾'}</b>` : '')).join('')
+      + (open ? `<div class="sub">${open.ch.map(c => chip(c, c === fCat)).join('')}</div>` : '');
   }
   $('#repBox').hidden = !!edit;
   amtHint();
@@ -642,7 +664,7 @@ function amtHint(){
   $('#amtHint').textContent = !raw ? '' : isNaN(v) ? (/[-+*/(]$/.test(raw.trim()) ? '…' : 'Chưa hiểu số tiền này') : '= ' + fmt(v);
 }
 $('.seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (fType !== b.dataset.t){ fType = b.dataset.t; fCat = null; drawForm(); } };
-$('#cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b){ fCat = b.dataset.c; drawForm(); } };
+$('#cats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (!b.closest('.sub')) fOpen = (fOpen === c && fCat === c) ? '' : c; fCat = c; drawForm(); };
 $('#wChips').onclick = e => { const b = e.target.closest('[data-w]'); if (b){ fW = b.dataset.w; drawForm(); } };
 $('#w2Chips').onclick = e => { const b = e.target.closest('[data-w2]'); if (b){ fW2 = b.dataset.w2; drawForm(); } };
 $('#amt').oninput = amtHint;
