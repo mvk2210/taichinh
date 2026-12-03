@@ -263,6 +263,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="row"><span class="sp"></span><button type="button" id="ceC" class="btn">Đóng</button><button type="submit" class="btn primary">Lưu</button></div>
   </form>
 </dialog>
+<dialog id="red">
+  <form id="redf">
+    <h3>Sửa khoản định kỳ</h3>
+    <div class="muted" id="reT"></div>
+    <div class="lbl">Số tiền gốc mỗi kỳ</div>
+    <input id="reA" inputmode="text" autocomplete="off" aria-label="Số tiền gốc">
+    <div class="lbl">Trừ thẳng mỗi kỳ <span class="muted">(để trống = không trừ)</span></div>
+    <div class="row" style="margin-top:4px"><input id="reK" inputmode="text" placeholder="vd 2tr = 2000" autocomplete="off" aria-label="Số tiền trừ" style="flex:0 0 42%"><input id="reKn" maxlength="40" placeholder="Trừ từ (vd trợ cấp gđ)" autocomplete="off" aria-label="Trừ từ khoản nào"></div>
+    <div class="muted" id="reH" style="margin-top:6px;min-height:18px"></div>
+    <div class="lbl">Ghi chú</div>
+    <input id="reN" maxlength="80" autocomplete="off" aria-label="Ghi chú">
+    <div class="row"><span class="sp"></span><button type="button" id="reC" class="btn">Huỷ</button><button type="submit" class="btn primary">Lưu</button></div>
+  </form>
+</dialog>
 <dialog id="cfm">
   <form id="cf">
     <p id="cfT" style="margin:4px 0 4px"></p>
@@ -276,7 +290,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.8.0';
+const APP_VER = '1.8.1';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -457,7 +471,7 @@ function runRecurring(){
     while (r.next <= td && guard++ < 500){
       const id = r.id + '_' + r.next;
       if (!del.has(id) && !have.has(id)){
-        const t = {id, t:r.t, a:r.a, c:r.c, w:r.w, n:r.n || '', d:r.next, c0:Date.now(), u:Date.now(), r:r.id};
+        const t = {id, t:r.t, a:recNet(r), c:r.c, w:r.w, n:recNote(r), d:r.next, c0:Date.now(), u:Date.now(), r:r.id};
         if (r.t === 'chuyen') t.w2 = r.w2;
         S.tx.push(t); have.add(id); n++;
       }
@@ -467,6 +481,10 @@ function runRecurring(){
   if (changed) save();
   return n;
 }
+// 1.8.1: khoản định kỳ có thể trừ thẳng một phần mỗi kỳ (k = số tiền trừ, kn = trừ từ đâu), ghi số còn lại
+const recNet = r => r.k > 0 && r.k < r.a ? r.a - r.k : r.a;
+const recKTxt = r => r.k > 0 && r.k < r.a ? 'đã trừ ' + fmtS(r.k) + (r.kn ? ' ' + r.kn : '') : '';
+const recNote = r => [r.n || '', recKTxt(r)].filter(Boolean).join(' · ');
 const recLabel = r => r.f === 'w' ? 'Hàng tuần' : 'Hàng tháng, ngày ' + r.day;
 const txTitle = t => t.t === 'chuyen' ? 'Chuyển ví' : t.c;
 
@@ -619,7 +637,7 @@ function renderUpcoming(){
   const td = today();
   const soon = tab === 'list' && ym() === td.slice(0,7) ? S.rec.filter(r => r.next > td && r.next <= addDays(td, 7)).sort((a,b) => a.next.localeCompare(b.next)) : [];
   $('#upcoming').innerHTML = soon.length ? `<div class="card"><h3>Sắp đến hạn · 7 ngày tới</h3>${soon.map(r =>
-    `<div class="up"><span>${ddmm(r.next)} · ${esc(r.n || (r.t==='chuyen'?'Chuyển ví':r.c))}</span><span class="${r.t==='thu'?'pos':''}">${r.t==='thu'?'+':r.t==='chi'?'−':''}${fmt(r.a)}</span></div>`).join('')}</div>` : '';
+    `<div class="up"><span>${ddmm(r.next)} · ${esc(r.n || (r.t==='chuyen'?'Chuyển ví':r.c))}</span><span class="${r.t==='thu'?'pos':''}">${r.t==='thu'?'+':r.t==='chi'?'−':''}${fmt(recNet(r))}</span></div>`).join('')}</div>` : '';
 }
 function renderList(){
   lfFix(); renderFilters();
@@ -704,8 +722,8 @@ function renderSet(){
       <div class="row"><button class="btn" id="saveBudget">Lưu ngân sách</button></div></div>
 
     <div class="card"><h3>Giao dịch định kỳ</h3>
-      ${recs.length ? recs.map(r => `<div class="recrow"><div class="sp"><div>${esc(r.n || (r.t==='chuyen'?'Chuyển ví':r.c))} · <b class="${r.t==='thu'?'pos':''}">${fmt(r.a)}</b></div>
-        <div class="muted">${recLabel(r)} · lần tới ${ddmm(r.next)}/${r.next.slice(0,4)}</div></div><button class="btn danger" data-rdel="${esc(r.id)}">Dừng</button></div>`).join('')
+      ${recs.length ? recs.map(r => `<div class="recrow"><div class="sp"><div>${esc(r.n || (r.t==='chuyen'?'Chuyển ví':r.c))} · <b class="${r.t==='thu'?'pos':''}">${fmt(recNet(r))}</b></div>
+        <div class="muted">${recLabel(r)} · lần tới ${ddmm(r.next)}/${r.next.slice(0,4)}${recKTxt(r) ? ' · gốc ' + fmt(r.a) + ', ' + esc(recKTxt(r)) : ''}</div></div><button class="btn" data-redit="${esc(r.id)}">Sửa</button><button class="btn danger" data-rdel="${esc(r.id)}">Dừng</button></div>`).join('')
         : '<div class="muted">Chưa có. Khi thêm giao dịch, chọn "Lặp lại: Hàng tháng" để app tự ghi mỗi kỳ (tiền nhà, lương, gym…).</div>'}
     </div>
 
@@ -887,6 +905,8 @@ $('#v-set').onclick = async e => {
     if (S.tx.some(x => x.w === id || x.w2 === id) || S.rec.some(x => x.w === id || x.w2 === id)){ toast('Ví đang có giao dịch, không xoá được'); return; }
     if (!(await ask(`Xoá ví "${wName(id)}"?`, 'Xoá', true))) return;
     S.wallets = S.wallets.filter(w => w.id !== id); S.del.push(id); save(); render();
+  } else if (t.dataset.redit){
+    const r = S.rec.find(x => x.id === t.dataset.redit); if (r) editRec(r);
   } else if (t.dataset.rdel){
     const r = S.rec.find(x => x.id === t.dataset.rdel); if (!r) return;
     if (!(await ask(`Dừng lặp "${r.n || r.c}"? Các khoản đã ghi trước đó vẫn giữ nguyên.`, 'Dừng', true))) return;
@@ -981,7 +1001,9 @@ function merge(inc, quiet){
       if (t.t === 'chuyen') o.w2 = String(t.w2||''); if (t.r) o.r = String(t.r); return o; });
   const incR = (Array.isArray(inc.rec) ? inc.rec : []).filter(r => r && typeof r.id === 'string' && typeof r.a === 'number' && isDate(r.next) && (r.f==='m'||r.f==='w') && T.includes(r.t))
     .map(r => { const o = {id:r.id, t:r.t, a:r.a, c:String(r.c||'Khác'), w:String(r.w||fallbackW), n:String(r.n||''), f:r.f, day:Math.min(31,Math.max(1,+r.day||1)), next:r.next, u:r.u||0};
-      if (r.t === 'chuyen') o.w2 = String(r.w2||''); return o; });
+      if (r.t === 'chuyen') o.w2 = String(r.w2||'');
+      if (r.t !== 'chuyen' && typeof r.k === 'number' && r.k > 0 && r.k < r.a){ o.k = r.k; if (r.kn) o.kn = String(r.kn).slice(0,40); }
+      return o; });
   const before = S.tx.length;
   S.wallets = mergeById(S.wallets, incW).filter(w => !del.has(w.id));
   fixBank(S.wallets);
@@ -1042,6 +1064,38 @@ function askText(title, val){
     d.showModal(); setTimeout(() => { $('#rn1').focus(); $('#rn1').select(); }, 50);
   });
 }
+/* ---------- sửa khoản định kỳ: số tiền gốc · trừ thẳng mỗi kỳ · ghi chú ---------- */
+function editRec(r){
+  const d = $('#red'), tr = r.t === 'chuyen';
+  $('#reT').textContent = (tr ? 'Chuyển ví' : r.c) + ' · ' + recLabel(r);
+  $('#reA').value = amtStr(r.a);
+  $('#reK').value = r.k ? amtStr(r.k) : ''; $('#reKn').value = r.kn || ''; $('#reN').value = r.n || '';
+  $('#reK').closest('.row').hidden = tr; $('#reK').closest('.row').previousElementSibling.hidden = tr;
+  const read = () => { const a = parseAmt($('#reA').value), kr = $('#reK').value.trim(), k = kr && !tr ? parseAmt(kr) : 0; return {a, k}; };
+  const hint = () => { const {a, k} = read();
+    $('#reH').textContent = !(a > 0) ? 'Số tiền gốc chưa hợp lệ' : isNaN(k) ? 'Số tiền trừ chưa hợp lệ' : k >= a ? 'Số tiền trừ phải nhỏ hơn số gốc' : k > 0 ? `Mỗi kỳ ghi: ${fmt(a)} − ${fmt(k)} = ${fmt(a - k)}` : '= ' + fmt(a); };
+  $('#reA').oninput = $('#reK').oninput = hint; hint();
+  const close = () => d.close();
+  $('#reC').onclick = close;
+  $('#redf').onsubmit = async e => {
+    e.preventDefault();
+    const {a, k} = read();
+    if (!(a > 0) || isNaN(k) || k < 0 || k >= a){ hint(); return; }
+    r.a = a; r.n = $('#reN').value.trim();
+    if (k > 0){ r.k = k; r.kn = $('#reKn').value.trim().slice(0,40); if (!r.kn) delete r.kn; } else { delete r.k; delete r.kn; }
+    r.u = Date.now();
+    d.close();
+    // kỳ gần nhất đã ghi (chưa tới kỳ sau): hỏi có áp dụng luôn không
+    const last = S.tx.filter(x => x.r === r.id && x.d < r.next).sort((x, y) => y.d.localeCompare(x.d))[0];
+    const net = recNet(r), note = recNote(r);
+    if (last && (last.a !== net || last.n !== note) && await ask(`Áp dụng luôn cho khoản đã ghi ngày ${ddmm(last.d)}/${last.d.slice(0,4)} (${fmt(last.a)} → ${fmt(net)})?`, 'Áp dụng')){
+      last.a = net; last.n = note; last.u = Date.now();
+    }
+    save(); render(); toast('Đã lưu, từ kỳ ' + ddmm(r.next) + ' ghi ' + fmt(net));
+  };
+  d.showModal();
+}
+
 // đổi tên: cập nhật giao dịch, định kỳ, ngân sách; ghi vào cx để gộp/đồng bộ không làm tên cũ quay lại
 function renameCat(k, i, nv){
   const old = S.cats[k][i], now = Date.now();
