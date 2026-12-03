@@ -5,7 +5,7 @@ PWA quản lý chi tiêu cá nhân. Ưu tiên số 1: **offline & riêng tư**, 
 ## Cấu trúc
 - `index.html` — toàn bộ app (HTML + CSS + JS thuần, không framework, không build).
 - `sw.js` — service worker, cache offline. Tên cache = phiên bản app.
-- `manifest.json`, `icon.svg` — cài như app.
+- `manifest.json`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` — cài như app (logo cún mặc vest từ 1.7.3).
 - `ocr/` — Tesseract.js v6 chạy local (đọc ảnh giao dịch). `ocr/worker.min.js` đã vá 1 chỗ: `t.data` → `t.code` khi truyền ngôn ngữ dạng object. Dữ liệu tiếng Việt ở `ocr/lang/vie-traineddata-gz.b64.txt` (base64 của .gz).
 
 ## Quy tắc bắt buộc

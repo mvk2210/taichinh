@@ -1,4 +1,4 @@
-APP TÀI CHÍNH OFFLINE (index.html, manifest.json, sw.js, icon.svg + thư mục ocr/ — giữ nguyên cấu trúc)
+APP TÀI CHÍNH OFFLINE (index.html, manifest.json, sw.js, các file icon*.png + thư mục ocr/ — giữ nguyên cấu trúc)
 
 LAPTOP
 - Giải nén, mở index.html bằng Chrome/Edge (hoặc kéo thả vào trình duyệt). Bookmark lại.

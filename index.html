@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Tài chính">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com; form-action 'none'">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Tài chính</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#111827;--green:#15803d;--red:#b91c1c;--chip:#f3f4f6}
@@ -246,7 +246,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.7.2';
+const APP_VER = '1.7.3';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -1450,7 +1450,7 @@ function techInfo(){
 function buildPrompt(req, withCtx, extra){
   const repo = S.repo;
   return [
-    'Tôi đang dùng app "Tài chính": PWA quản lý chi tiêu cá nhân, offline hoàn toàn (index.html một file + sw.js + manifest.json + icon.svg + thư mục ocr/ chứa Tesseract đọc ảnh giao dịch).',
+    'Tôi đang dùng app "Tài chính": PWA quản lý chi tiêu cá nhân, offline hoàn toàn (index.html một file + sw.js + manifest.json + icon PNG + thư mục ocr/ chứa Tesseract đọc ảnh giao dịch).',
     '', 'YÊU CẦU:', req, '',
     'RÀNG BUỘC: giữ offline (không gọi mạng ngoài, giữ CSP), giao diện tối giản, tiếng Việt; tương thích dữ liệu cũ trong localStorage "tc.v1" và file sao lưu (.json, kể cả bản mã hoá); tăng APP_VER trong index.html và tên cache trong sw.js; tự kiểm tra trước khi giao.',
     repo ? `Làm trực tiếp trên kho GitHub ${repo} (đọc CLAUDE.md trước), commit lên nhánh main để GitHub Pages tự cập nhật.`
