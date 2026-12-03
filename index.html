@@ -31,6 +31,36 @@ header button:active{background:var(--chip)}
 .bar{height:6px;background:var(--chip);border-radius:99px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .bar i.over{background:var(--red)}
+.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.sech{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:600}
+.sech .muted{font-weight:400}
+.tot{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:calc(100% + 16px);border-radius:10px;padding:6px 8px;margin:-6px -8px;border:1px solid transparent}
+.stack{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--chip);margin-top:10px;gap:2px}
+.stack i{display:block;height:100%}
+.wc0,.wl .dot.wc0{background:#2563eb}.wc1,.wl .dot.wc1{background:#d97706}.wc2,.wl .dot.wc2{background:#0d9488}.wc3,.wl .dot.wc3{background:#7c3aed}.wc4,.wl .dot.wc4{background:#db2777}.wc5,.wl .dot.wc5{background:#64748b}
+@media (prefers-color-scheme:dark){.wc0,.wl .dot.wc0{background:#60a5fa}.wc1,.wl .dot.wc1{background:#fbbf24}.wc2,.wl .dot.wc2{background:#2dd4bf}.wc3,.wl .dot.wc3{background:#a78bfa}.wc4,.wl .dot.wc4{background:#f472b6}.wc5,.wl .dot.wc5{background:#94a3b8}}
+.wl .dot{display:inline-block;width:8px;height:8px;padding:0;border-radius:50%;margin-right:6px;vertical-align:1px}
+.mo{display:flex;align-items:center;gap:14px;margin-top:10px}
+.rw{position:relative;flex:none;width:84px;height:84px}
+.ring{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .rt{stroke:var(--chip)}.ring .rv{stroke:var(--accent);stroke-linecap:round}.ring .rv.over{stroke:var(--red)}
+.rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.rc b{font-size:17px}.rc span{font-size:11px;color:var(--muted)}
+.mk{flex:1;display:grid;gap:10px}
+.mk .sumb{flex-direction:row;justify-content:space-between;align-items:baseline;width:calc(100% + 16px);margin:-4px -8px;padding:4px 8px}
+.mk .sumb>:last-child{font-weight:600;white-space:nowrap}
+.mk div.sumb:hover{background:none}
+.bb{position:relative;height:8px;margin-top:12px;overflow:visible}
+.bb em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--text);border-radius:2px;box-shadow:0 0 0 2px var(--card)}
+.wk{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.wk>div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.wk .v{font-size:11px;color:var(--muted);height:14px;white-space:nowrap}
+.wk .b{display:flex;align-items:flex-end;width:100%;max-width:28px;height:58px;background:var(--chip);border-radius:6px;overflow:hidden}
+.wk .b i{display:block;width:100%;background:var(--red);opacity:.75;border-radius:6px 6px 0 0}
+.wk .td .b i{opacity:1}.wk .td .muted{color:var(--text);font-weight:600}
+.wk .fut .b{opacity:.45}
+.wk .b{position:relative}.wk .b s{position:absolute;left:0;right:0;border-top:1.5px dashed var(--text);opacity:.45}
 .wl{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .wl span{flex:none;background:var(--chip);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap}
 .wl b{font-weight:600}
@@ -246,7 +276,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.7.3';
+const APP_VER = '1.8.0';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -465,29 +495,71 @@ function render(){
   if (tab === 'set') renderSet();
 }
 
+// gọn số cho biểu đồ: 250k · 1,2tr
+const fmtS = n => { const a = Math.abs(n), s = n < 0 ? '−' : ''; if (a >= 1e6) return s + (Math.round(a/1e5)/10).toString().replace('.', ',') + 'tr'; if (a >= 1e3) return s + Math.round(a/1e3) + 'k'; return s + Math.round(a); };
+function ring(p, over){
+  const r = 30, c = 2 * Math.PI * r, v = Math.max(0, Math.min(p, 100));
+  return `<svg class="ring" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="${r}" class="rt"/><circle cx="36" cy="36" r="${r}" class="rv ${over?'over':''}" stroke-dasharray="${(c*v/100).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
+}
 function renderSummary(){
   const {thu, chi} = sums(monthTx());
-  const net = thu - chi;
-  let h = `<div class="muted">Còn lại tháng này</div>
-    <div class="big ${net<0?'neg':''}">${fmt(net)}</div>
-    <div class="grid2"><button class="sumb ${tab==='list'&&lf.t==='thu'?'on':''}" data-ft="thu" title="Chỉ xem khoản thu"><span class="muted">Thu</span><span class="pos">${fmt(thu)}</span></button>
-    <button class="sumb ${tab==='list'&&lf.t==='chi'?'on':''}" data-ft="chi" title="Chỉ xem khoản chi"><span class="muted">Chi</span><span class="neg">${fmt(chi)}</span></button></div>`;
-  const now = new Date(), isCur = ym() === today().slice(0,7);
-  if (S.budget > 0){
-    const p = chi / S.budget * 100;
-    h += `<div class="row muted" style="margin-top:12px"><span>Ngân sách ${fmt(S.budget)}</span><span class="sp"></span><span class="${p>100?'neg':''}">${p>100?'Vượt '+fmt(chi-S.budget):'Còn '+fmt(S.budget-chi)}</span></div>
-      <div class="bar"><i class="${p>100?'over':''}" style="width:${Math.min(p,100)}%"></i></div>`;
-  }
-  if (isCur && now.getDate() >= 5 && chi > 0){
-    const dim = new Date(cur.y, cur.m + 1, 0).getDate();
-    const proj = chi / now.getDate() * dim;
-    const over = S.budget > 0 && proj > S.budget;
-    h += `<div class="muted" style="margin-top:8px">Theo tốc độ hiện tại, cả tháng sẽ chi khoảng <b class="${over?'neg':''}">${fmt(Math.round(proj/1000)*1000)}</b>${S.budget>0?(over?' (vượt ngân sách)':' (trong ngân sách)'):''}</div>`;
-  }
+  const net = thu - chi, td = today(), now = new Date(), isCur = ym() === td.slice(0,7);
+  const dim = new Date(cur.y, cur.m + 1, 0).getDate();
+  const multi = S.wallets.length > 1;
+
+  // 1) Tổng các ví + tỉ trọng từng ví
   const b = balances();
   const total = S.wallets.reduce((s, w) => s + (b[w.id]||0), 0);
-  const wOn = id => tab === 'list' && lf.w === id ? 'on' : '';
-  h += `<div class="wl">${S.wallets.length > 1 ? `<button class="${wOn('')}" data-fw="" title="Mọi ví">Tổng <b>${fmt(total)}</b></button>` : ''}${S.wallets.map(w => `<button class="${S.wallets.length > 1 ? wOn(w.id) : ''}" data-fw="${esc(w.id)}" title="Chỉ xem ví này">${esc(w.name)} <b class="${b[w.id]<0?'neg':''}">${fmt(b[w.id]||0)}</b></button>`).join('')}</div>`;
+  const posSum = S.wallets.reduce((s, w) => s + Math.max(0, b[w.id]||0), 0);
+  const wOn = id => multi && tab === 'list' && lf.w === id ? 'on' : '';
+  let h = `<button class="tot ${wOn('')}" ${multi?'data-fw=""':''} title="Mọi ví"><span class="muted">Tổng tiền các ví</span><span class="big ${total<0?'neg':''}">${fmt(total)}</span></button>`;
+  if (multi && posSum > 0) h += `<div class="stack" aria-hidden="true">${S.wallets.map((w, i) => (b[w.id]||0) > 0 ? `<i class="wc${i%6}" style="width:${(b[w.id]/posSum*100).toFixed(2)}%"></i>` : '').join('')}</div>`;
+  h += `<div class="wl">${S.wallets.map((w, i) => `<button class="${wOn(w.id)}" data-fw="${esc(w.id)}" title="Chỉ xem ví này">${multi?`<span class="dot wc${i%6}"></span>`:''}${esc(w.name)} <b class="${b[w.id]<0?'neg':''}">${fmt(b[w.id]||0)}</b></button>`).join('')}</div>`;
+
+  // 2) Tháng: vòng ngân sách (hoặc tỉ lệ chi/thu) + thu · chi · còn lại
+  const hasB = S.budget > 0;
+  const p = hasB ? chi / S.budget * 100 : thu > 0 ? chi / thu * 100 : 0;
+  const ringOn = hasB || thu > 0;
+  h += `<div class="sec"><div class="sech"><span>Tháng ${cur.m+1}</span>${hasB?`<span class="muted">Ngân sách ${fmt(S.budget)}</span>`:''}</div><div class="mo">`;
+  if (ringOn) h += `<div class="rw">${ring(p, p > 100)}<div class="rc"><b class="${p>100?'neg':''}">${Math.round(p)}%</b><span>${hasB?'ngân sách':'của thu'}</span></div></div>`;
+  h += `<div class="mk">
+    <button class="sumb ${tab==='list'&&lf.t==='thu'?'on':''}" data-ft="thu" title="Chỉ xem khoản thu"><span class="muted">Thu</span><span class="pos">${fmt(thu)}</span></button>
+    <button class="sumb ${tab==='list'&&lf.t==='chi'?'on':''}" data-ft="chi" title="Chỉ xem khoản chi"><span class="muted">Chi</span><span class="neg">${fmt(chi)}</span></button>
+    <div class="sumb"><span class="muted">Thu − Chi</span><b class="${net<0?'neg':''}">${fmt(net)}</b></div></div></div>`;
+  if (hasB){
+    const left = S.budget - chi, tick = isCur ? now.getDate() / dim * 100 : null;
+    h += `<div class="bar bb"><i class="${p>100?'over':''}" style="width:${Math.min(p,100)}%"></i>${tick!=null?`<em style="left:${tick.toFixed(1)}%"></em>`:''}</div>
+      <div class="row muted" style="margin-top:4px"><span class="${left<0?'neg':''}">${left<0?'Vượt '+fmt(-left):'Còn '+fmt(left)}</span><span class="sp"></span>${isCur && left > 0 ? `<span>≈ ${fmt(Math.floor(left / (dim - now.getDate() + 1) / 1000) * 1000)}/ngày</span>` : ''}</div>`;
+  }
+  if (isCur){
+    let tx = hasB ? 'Vạch đứng: mức nên chi đến hôm nay.' : '';
+    if (now.getDate() >= 5 && chi > 0){
+      const proj = chi / now.getDate() * dim, over = hasB && proj > S.budget;
+      tx += ` Theo tốc độ này cả tháng chi khoảng <b class="${over?'neg':''}">${fmt(Math.round(proj/1000)*1000)}</b>${hasB?(over?' (vượt)':' (trong ngân sách)'):''}.`;
+    }
+    if (tx) h += `<div class="muted" style="margin-top:6px">${tx.trim()}</div>`;
+  }
+  h += '</div>';
+
+  // 3) Tuần này (T2 → CN), chỉ khi đang xem tháng hiện tại
+  if (isCur){
+    const mon = addDays(td, -((now.getDay() + 6) % 7));
+    const days = [...Array(7)].map((_, i) => addDays(mon, i));
+    const per = Object.fromEntries(days.map(d => [d, 0]));
+    const lastMon = addDays(mon, -7), lastTo = addDays(td, -7);
+    let wk = 0, lw = 0;
+    for (const t of S.tx){
+      if (t.t !== 'chi') continue;
+      if (t.d in per){ per[t.d] += t.a; wk += t.a; }
+      else if (t.d >= lastMon && t.d <= lastTo) lw += t.a;
+    }
+    const wLim = hasB ? S.budget / dim * 7 : 0;
+    const mx = Math.max(1, ...Object.values(per), hasB ? S.budget / dim : 0);
+    const dl = hasB ? `<s style="bottom:${(S.budget/dim/mx*100).toFixed(1)}%"></s>` : ''; // vạch đứt: mức chi bình quân/ngày theo ngân sách
+    h += `<div class="sec"><div class="sech"><span>Tuần này <span class="muted">${ddmm(mon)}–${ddmm(days[6])}</span></span><span>Đã chi <b class="neg">${fmt(wk)}</b></span></div>
+      <div class="wk">${days.map((d, i) => { const v = per[d], fut = d > td; return `<div class="${d===td?'td':''}${fut?' fut':''}"><span class="v">${v?fmtS(v):''}</span><span class="b"><i style="height:${fut?0:Math.max(v?4:0, v/mx*100).toFixed(1)}%"></i>${dl}</span><span class="muted">${['T2','T3','T4','T5','T6','T7','CN'][i]}</span></div>`; }).join('')}</div>
+      <div class="row muted" style="margin-top:6px">${hasB?`<span>Hạn mức tuần ${fmtS(wLim)} · <span class="${wk>wLim?'neg':''}">${wk>wLim?'vượt '+fmtS(wk-wLim):'còn '+fmtS(wLim-wk)}</span></span>`:''}<span class="sp"></span>${lw > 0 ? `<span title="So với cùng kỳ tuần trước (T2 đến ${WD[now.getDay()]})">${wk>=lw?'↑':'↓'} ${Math.abs(Math.round((wk-lw)/lw*100))}% so tuần trước</span>` : ''}</div></div>`;
+  }
   $('#summary').innerHTML = h;
 }
 
