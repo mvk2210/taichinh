@@ -290,7 +290,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.8.1';
+const APP_VER = '1.8.2';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -709,9 +709,9 @@ function renderSet(){
   const recs = [...S.rec].sort((a,b) => a.next.localeCompare(b.next));
   $('#v-set').innerHTML = `
     <div class="card"><h3>Ví</h3>
-      <div class="muted">Tên ví · số dư ban đầu (số dư hiện tại tự tính từ giao dịch)</div>
-      ${S.wallets.map(w => `<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}"><input data-wi="${esc(w.id)}" inputmode="text" value="${w.init?amtStr(w.init):''}" placeholder="0"><button class="btn" data-wdel="${esc(w.id)}" aria-label="Xoá ví" style="padding:0">×</button></div>
-        <div class="muted" style="margin:2px 0 4px">Hiện có: ${fmt(b[w.id]||0)}</div>`).join('')}
+      <div class="muted">Tên ví · số dư hiện tại. Thấy chênh với thực tế thì gõ đúng số dư thực tế rồi Lưu, app tự cân lại (giao dịch cũ giữ nguyên).</div>
+      ${S.wallets.map(w => `<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}"><input data-wi="${esc(w.id)}" inputmode="text" value="${amtStr(b[w.id]||0)}" placeholder="0" aria-label="Số dư hiện tại"><button class="btn" data-wdel="${esc(w.id)}" aria-label="Xoá ví" style="padding:0">×</button></div>
+        <div class="muted" data-wh="${esc(w.id)}" style="margin:2px 0 4px">Số dư ban đầu: ${fmt(w.init||0)}</div>`).join('')}
       <div class="row"><button class="btn" id="saveW">Lưu thay đổi</button><span class="sp"></span></div>
       <div class="row"><input id="newW" placeholder="Tên ví mới (vd Thẻ Techcombank)" autocomplete="off"><button class="btn" id="addW">Thêm ví</button></div></div>
 
@@ -870,6 +870,13 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- settings ---------- */
+// gõ số dư thực tế: hiện ngay số app hiểu và mức chênh sẽ được cân lại
+$('#v-set').addEventListener('input', e => {
+  const id = e.target.dataset && e.target.dataset.wi; if (!id) return;
+  const w = S.wallets.find(x => x.id === id), h = document.querySelector(`[data-wh="${CSS.escape(id)}"]`); if (!w || !h) return;
+  const raw = e.target.value.trim(), v = raw ? parseAmt(raw) : 0, cur = balances()[id] || 0;
+  h.textContent = isNaN(v) ? 'Chưa hiểu số tiền này' : v === cur ? 'Số dư ban đầu: ' + fmt(w.init||0) : '= ' + fmt(v) + ' · chênh ' + (v > cur ? '+' : '−') + fmt(Math.abs(v - cur)) + ' so với app, bấm Lưu để cân lại';
+});
 $('#v-set').addEventListener('change', e => { if (e.target.id === 'syAuto') SY.set('auto', e.target.checked ? '1' : '0'); });
 $('#v-set').onclick = async e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -887,12 +894,19 @@ $('#v-set').onclick = async e => {
     }
     S.budget = v; S.budgets = nb; save(); render(); toast('Đã lưu ngân sách');
   } else if (t.id === 'saveW'){
+    const nw = [];
     for (const w of S.wallets){
       const n = document.querySelector(`[data-wn="${CSS.escape(w.id)}"]`).value.trim();
       const ir = document.querySelector(`[data-wi="${CSS.escape(w.id)}"]`).value.trim();
-      const iv = ir ? parseAmt(ir) : 0;
+      const cv = ir ? parseAmt(ir) : 0;
       if (!n){ toast('Tên ví không được trống'); return; }
-      if (isNaN(iv)){ toast('Số dư ban đầu của "' + n + '" chưa hợp lệ'); return; }
+      if (isNaN(cv)){ toast('Số dư hiện tại của "' + n + '" chưa hợp lệ'); return; }
+      nw.push([w, n, cv]);
+    }
+    // 1.8.2: ô nhập là số dư hiện tại → suy ra số dư ban đầu = số gõ − (tổng thu/chi/chuyển của ví); giao dịch không đổi
+    const b = balances();
+    for (const [w, n, cv] of nw){
+      const iv = (w.init||0) + cv - (b[w.id]||0);
       if (n !== w.name || iv !== (w.init||0)){ w.name = n; w.init = iv; w.u = Date.now(); }
     }
     save(); render(); toast('Đã lưu ví');
