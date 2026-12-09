@@ -114,6 +114,12 @@ h3{font-size:15px;margin:0 0 8px}
 .chip>button{background:none;border:0;color:inherit;font:inherit;padding:0}
 input[type=text],input[type=date],input[type=password],input[type=search],input:not([type]),select{width:100%;background:var(--chip);border:1px solid transparent;border-radius:10px;padding:10px 12px;outline:none;font-size:16px}
 input:focus,select:focus{border-color:var(--muted)}
+.qrow{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.qrow #q{flex:1;min-width:0;margin-bottom:0}
+#syQ{display:flex;align-items:center;gap:6px;flex:none;border:1px solid var(--line);background:var(--card)}
+#syQ.err{color:var(--red)}
+#syQ.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 #q{margin-bottom:4px;background:var(--card);border-color:var(--line)}
 .btn{background:var(--chip);border-radius:10px;padding:10px 14px;font-size:14px;white-space:nowrap}
 .primary{background:var(--accent);color:var(--bg);font-weight:600}
@@ -178,7 +184,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </aside>
     <main>
       <section id="v-list">
-        <input type="search" id="q" placeholder="Tìm trong mọi tháng: ghi chú, danh mục, số tiền" autocomplete="off">
+        <div class="qrow"><input type="search" id="q" placeholder="Tìm ghi chú, danh mục, số tiền" autocomplete="off"><button type="button" class="btn" id="syQ" aria-label="Đồng bộ Google Drive"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg><span>Đồng bộ</span></button></div>
         <div id="flt" class="fl"></div>
         <div id="rinfo"></div>
         <div id="lst"></div>
@@ -290,7 +296,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.8.2';
+const APP_VER = '1.8.3';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -507,7 +513,7 @@ function render(){
   $('#fab').hidden = tab === 'set'; $('#fab2').hidden = tab === 'set';
   for (const id of ['#prev','#next']) $(id).style.visibility = tab === 'set' ? 'hidden' : 'visible';
   $('#toNow').hidden = tab === 'set' || ym() === today().slice(0,7);
-  renderSummary(); renderUpcoming();
+  renderSummary(); renderUpcoming(); syncBtn();
   if (tab === 'list') renderList();
   if (tab === 'stats') renderStats();
   if (tab === 'set') renderSet();
@@ -1504,7 +1510,7 @@ async function syncNow(manual){
   if (!syncOn() || syncBusy) return;
   if (!navigator.onLine){ if (manual) toast('Đang offline, sẽ đồng bộ khi có mạng'); return; }
   if (!tokenOk()){ if (manual) googleAuth(false); else { syncMsg = 'Cần đăng nhập lại Google: bấm "Đồng bộ ngay"'; if (tab === 'set') render(); } return; }
-  syncBusy = true; clearTimeout(syncTimer);
+  syncBusy = true; clearTimeout(syncTimer); syncBtn();
   let added = 0;
   try {
     const q = encodeURIComponent(`name='${SYNC_FILE}'`);
@@ -1538,10 +1544,22 @@ async function syncNow(manual){
       : e.message === 'data' ? 'Dữ liệu trên Drive không đọc được' : 'Chưa đồng bộ được (mạng?), sẽ thử lại sau';
     if (manual) toast(syncMsg);
   } finally {
-    syncBusy = false;
+    syncBusy = false; syncBtn();
     if (tab === 'set') render();
   }
 }
+// nút đồng bộ ngay trên màn Giao dịch (1.8.3)
+function syncBtn(){
+  const b = $('#syQ'); if (!b) return;
+  const last = +SY.get('last');
+  b.classList.toggle('busy', syncBusy); b.classList.toggle('err', !!syncMsg && syncOn());
+  b.title = !syncOn() ? 'Chưa bật đồng bộ: chạm để mở Cài đặt' : syncBusy ? 'Đang đồng bộ…' : syncMsg || (last ? 'Đồng bộ gần nhất: ' + new Date(last).toLocaleString('vi-VN') : 'Chưa đồng bộ lần nào');
+  b.lastElementChild.textContent = syncBusy ? 'Đang…' : 'Đồng bộ';
+}
+$('#syQ').onclick = () => {
+  if (!syncOn()){ tab = 'set'; render(); scrollTo(0, 0); toast('Bật đồng bộ Google Drive trong Cài đặt'); return; }
+  if (!syncBusy) syncNow(true);
+};
 function scheduleSync(){
   if (!syncOn() || syncBusy || !tokenOk() || !navigator.onLine) return;
   clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
