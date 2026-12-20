@@ -296,7 +296,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 'use strict';
-const APP_VER = '1.8.3';
+const APP_VER = '1.8.4';
 const KEY = 'tc.v1', KEY_BK = 'tc.lastBackup';
 const DEF = {v:2,u:0,wv:1,budget:0,budgets:{},
   wallets:[{id:'w1',name:'Tiền mặt',init:0,u:0},{id:'wbank',name:'BIDV',init:0,u:0}],
@@ -383,9 +383,11 @@ function migCats(o){
 // đổi tên danh mục: đi theo chuỗi đổi tên (cx) tới tên mới nhất
 function resCat(cx, k, c){ let n = 0; while (cx[k] && Object.prototype.hasOwnProperty.call(cx[k], c) && cx[k][c] !== c && n++ < 20) c = cx[k][c]; return c; }
 function load(){
-  let s = null;
-  try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
+  let s = null, raw = null;
+  try { raw = localStorage.getItem(KEY); s = JSON.parse(raw); } catch(e){}
   const old = s && Array.isArray(s.tx);
+  // 1.8.4: dữ liệu cũ không đọc được thì cất bản gốc sang tc.v1.bad trước khi lần lưu sau ghi đè
+  if (raw && !old) try { if (!localStorage.getItem(KEY + '.bad')) localStorage.setItem(KEY + '.bad', raw); } catch(e){}
   const o = Object.assign(clone(DEF), old ? s : {});
   if (!Array.isArray(o.wallets) || !o.wallets.length) o.wallets = clone(DEF.wallets);
   // 1.5.1: một lần duy nhất — ví cũ thành "Tiền mặt" + thêm ví "Ngân hàng điện tử" (id cố định để gộp/đồng bộ không trùng)
@@ -411,7 +413,13 @@ function load(){
   for (const t of o.tx) if (!t.w) t.w = o.wallets[0].id;
   return o;
 }
-function save(){ S.u = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} try { scheduleSync(); } catch(e){} }
+let saveErrT = 0;
+function save(){
+  S.u = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ if (Date.now() - saveErrT > 10000){ saveErrT = Date.now(); setTimeout(() => toast('Không lưu được vào máy (bộ nhớ đầy hoặc chế độ ẩn danh). Hãy xuất sao lưu ngay!'), 0); } }
+  try { scheduleSync(); } catch(e){}
+}
 function ym(){ return cur.y + '-' + pad(cur.m+1); }
 function monthTx(k = ym()){ return S.tx.filter(t => t.d.startsWith(k)); }
 function sums(list){ let thu=0, chi=0; for (const t of list){ if (t.t==='thu') thu+=t.a; else if (t.t==='chi') chi+=t.a; } return {thu, chi}; }
@@ -828,7 +836,8 @@ $('#f').onsubmit = e => {
   } else {
     const rec = {id: edit ? edit.id : uid(), ...base, d, c0: edit ? (edit.c0 || 0) : Date.now(), u: Date.now()};
     if (edit && edit.r) rec.r = edit.r;
-    if (edit) S.tx[S.tx.findIndex(t => t.id === edit.id)] = rec; else S.tx.push(rec);
+    const ix = edit ? S.tx.findIndex(t => t.id === edit.id) : -1;
+    if (ix >= 0) S.tx[ix] = rec; else S.tx.push(rec); // khoản đang sửa có thể vừa bị đồng bộ gỡ đi: vẫn giữ bản đã sửa
     if (!filtered([rec]).length) lf = {t:'', w:'', c:''}; // để khoản vừa lưu không bị bộ lọc giấu đi
     save();
     toast(edit ? 'Đã cập nhật' : 'Đã lưu');
@@ -969,7 +978,7 @@ $('#v-set').onclick = async e => {
   } else if (t.id === 'imp'){
     $('#file').value = ''; $('#file').click();
   } else if (t.id === 'csv'){
-    const qq = s => '"' + String(s).replace(/"/g,'""') + '"';
+    const qq = s => '"' + (typeof s === 'string' && /^[=+\-@\t\r]/.test(s) ? "'" : '') + String(s).replace(/"/g,'""') + '"'; // chặn công thức Excel trong ghi chú
     const rows = [['Ngày','Loại','Ví','Danh mục','Số tiền','Ghi chú']];
     for (const x of [...S.tx].sort((a,b) => a.d.localeCompare(b.d))){
       const tr = x.t === 'chuyen';
@@ -1524,7 +1533,7 @@ async function syncNow(manual){
       added = merge(inc, true);
     }
     if (!f || S.u > (+SY.get('pushedU') || 0)){
-      const body = JSON.stringify(await encrypt(JSON.stringify(S), SY.get('pw'), true));
+      const u0 = S.u, body = JSON.stringify(await encrypt(JSON.stringify(S), SY.get('pw'), true));
       let r;
       if (f){
         r = await gfetch(`${GAPI}/upload/drive/v3/files/${encodeURIComponent(f.id)}?uploadType=media&fields=id,modifiedTime`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body});
@@ -1534,7 +1543,7 @@ async function syncNow(manual){
           body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name: SYNC_FILE, parents: ['appDataFolder']})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`});
       }
       const j = await r.json();
-      SY.set('rmod', j.modifiedTime || ''); SY.set('pushedU', String(S.u));
+      SY.set('rmod', j.modifiedTime || ''); SY.set('pushedU', String(u0)); // chỉ đánh dấu đúng bản đã tải lên
     } else if (f) SY.set('rmod', f.modifiedTime);
     SY.set('last', String(Date.now())); syncMsg = '';
     if (added > 0) toast(`Đã đồng bộ · +${added} giao dịch`); else if (manual) toast('Đã đồng bộ');
@@ -1546,6 +1555,7 @@ async function syncNow(manual){
   } finally {
     syncBusy = false; syncBtn();
     if (tab === 'set') render();
+    if (!syncMsg && S.u > (+SY.get('pushedU') || 0)) scheduleSync(); // có thay đổi trong lúc đang đồng bộ
   }
 }
 // nút đồng bộ ngay trên màn Giao dịch (1.8.3)
